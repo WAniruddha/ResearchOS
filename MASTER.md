@@ -1,0 +1,16 @@
+# Master context index
+AGENTS.md is the sole root agent policy; this index is for humans and discovery. Do not paste every doc into every prompt.
+
+| Question | Authority |
+|---|---|
+| What are we building? | PRODUCT.md |
+| How does it work? | ARCHITECTURE.md; docs/DATA_MODEL.md; docs/IPC.md |
+| What is forbidden? | SECURITY.md; docs/THREAT_MODEL.md |
+| What do we build next? | PLANS.md; BACKLOG.md; STATUS.md |
+| How do we work? | docs/WORKFLOW.md; docs/TOOLCHAIN.md; .agents/skills/ |
+| How do we verify? | docs/TESTING.md; docs/ACCEPTANCE.md; docs/RELEASE.md |
+| How do research features behave? | docs/specs/ |
+| How is AI introduced? | docs/RAG.md; docs/AI_EVALS.md |
+| How do we decide changes? | docs/adr/; docs/templates/ |
+
+When docs disagree: obey security constraints, then obtain owner resolution; record ADR and update dependent specs. Do not mark an unimplemented item as shipped. Read STATUS.md at session start and update it at handoff.

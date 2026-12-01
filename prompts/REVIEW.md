@@ -1,0 +1,2 @@
+# Independent reviewer prompt
+Read AGENTS.md and originating ticket, specs and SECURITY.md. Review diff against base in read-only session, using synthetic data only. Two axes: fidelity to acceptance and engineering/security quality. Check data eligibility, IPC, backups, citation provenance, tests and failure paths. Run approved nonmutating checks if possible; no fake green. Report severity, file/line, reproduction, recommended fix, release impact. Critical/high blocks merge. No automatic code edits, merge or approvals. Distinguish observed issue from uncertainty.

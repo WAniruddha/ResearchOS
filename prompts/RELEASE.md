@@ -1,0 +1,2 @@
+# Release gate prompt
+Read docs/RELEASE.md, ACCEPTANCE.md and SECURITY.md. Verify actual evidence for each P0 and S gate; run missing checks on synthetic profile. Confirm Windows package and offline operation, restore drill, source-only Git, no unapproved egress, sensitive disabled, no high/critical risk. Report exact test counts, unrun checks, limitations, package hash and setup/rollback. Do not activate real sensitive data or AI automatically. Owner signs off; no auto-publish.

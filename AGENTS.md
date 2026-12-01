@@ -19,3 +19,6 @@ TypeScript strict; typed validated IPC contracts; dependency injection for stora
 
 ## Agent routing
 Use `.agents/skills/` when relevant; local project skills take precedence over generic imported workflows. One active writer per module and one migration owner. Independent reviewers may read only synthetic/source data. First Mate may orchestrate separate worktrees after R04; manual merge only. No agent can authorize itself to access sensitive data or change approval rules.
+
+## Branch review gate
+For every R01–R12 (and approved later slice), execute the corresponding [feature prompt](docs/plan/feature-prompts.md) and mandatory [branch workflow](docs/plan/branch-workflow.md) and [quality gates](docs/plan/quality-gates.md). Work on its feature branch from accepted main; run baseline and full applicable tests including smoke, sanity, targeted stress, visual and security. Launch the actual desktop in an isolated synthetic review profile after checks; report readiness/process or blocker. Stop for owner review, no automatic push/merge/advance. Approval attaches to exact candidate SHA. Record ledger and evidence. Separate explicit merge prompt is required.

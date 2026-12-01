@@ -1,0 +1,4 @@
+# Independent feature review prompt
+```text
+Read AGENTS.md, SECURITY.md, current feature prompt and docs/plan/quality-gates.md. Review [branch and exact SHA] against recorded accepted base; read-only reviewer, source and synthetic fixtures only. Check scope, invariants, privacy/IPC, migration and recovery, accessibility, tests and actual launch evidence. Replay independent fixture expectations and inspect actual screenshot diffs; run approved nonmutating checks using a separate disposable profile. Report severity, file/line, reproduction, fix recommendation, blocked/unrun gates and reviewer identity/session. If local GUI is available, launch the exact candidate in a separate synthetic profile, verify readiness and shut down only your own process unless owner wants review left open. Do not modify implementation, approve on owner's behalf, push or merge. Return READY_FOR_OWNER_REVIEW or BLOCKED; no auto-advance.
+```

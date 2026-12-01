@@ -6,3 +6,6 @@ Generate own small text PDFs with 2+ pages, two-column and rotated page, repeate
 
 ## Testing workflow
 Red test must fail due to intended missing behaviour, then green, refactor and rerun. Regression for each bug. Prefer behavioural assertions, not implementation snapshots alone. Do not mock storage for integration tests. Tests use disposable directory and explicit env; assert not production. Record command/exit code/count and limitations. No skipped required gate without owner exception; security/data integrity gates cannot be waived for release. See ACCEPTANCE.md and RELEASE.md.
+
+## Per-feature expanded gates
+[Quality gates](plan/quality-gates.md) defines required baseline, unit, integration, E2E regression, smoke, sanity, bounded stress, visual/accessibility, security, build and real app demo. Use stage-specific fixtures/workloads in [feature prompts](plan/feature-prompts.md) and the [evidence template](templates/FEATURE_EVIDENCE.md). No claim that these scripts exist until R01 implements and exercises them. Synthetic fixtures need independently derived expected values and rights provenance. Visual baselines require approval; no hidden screenshot updates. Manual review is separate from tests and merge authorization.

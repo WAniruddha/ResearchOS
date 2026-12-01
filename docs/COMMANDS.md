@@ -16,3 +16,14 @@ These are target npm scripts, not existing runnable commands in this documentati
 | npm run make | Windows installer/package (verify platform) |
 
 R01 records exact Node/npm/Electron/SQLite versions, Windows build commands, test profile guard and how to run tests offline after install. Never set production data path in dev or tests. If a command is unsupported, report and update this doc rather than pretending it ran. No external API tests by default.
+
+## Additional R01 command contracts for owner review
+| Script | Expected behaviour |
+|---|---|
+| npm run test:smoke | actual Electron cold launch, ready, basic navigation, clean exit |
+| npm run test:sanity | changed workflow and adjacent regression |
+| npm run test:stress | bounded seeded stage workload, counts, p50/p95, peak RSS/disk and correctness |
+| npm run test:visual | deterministic synthetic screenshots/diffs, keyboard/accessibility checks documented |
+| npm run demo | actual visible desktop from current candidate, disposable isolated seeded review profile, readiness and build identity; no production paths |
+
+Implement and exercise these in R01; no empty passing scripts. Exact command arguments/filters for stage-specific workload, profile isolation and process shutdown must be recorded. npm run check is not a substitute for the additional gates. See [quality gates](plan/quality-gates.md).

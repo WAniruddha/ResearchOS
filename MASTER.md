@@ -14,3 +14,7 @@ AGENTS.md is the sole root agent policy; this index is for humans and discovery.
 | How do we decide changes? | docs/adr/; docs/templates/ |
 
 When docs disagree: obey security constraints, then obtain owner resolution; record ADR and update dependent specs. Do not mark an unimplemented item as shipped. Read STATUS.md at session start and update it at handoff.
+
+## Historical design references
+- [Project discussion](docs/reference/PROJECT_DISCUSSION.md): full sequence of project discovery topics, owner prompts and consolidated assistant proposals. Read for intent, not as binding scope.
+- [Frontend design proposal](docs/frontend/FRONTEND_DESIGN.md): visual direction, shell, screens, tokens, component and testing guidance. Consult with UX spec before frontend work; resolve proposed additions with owner.

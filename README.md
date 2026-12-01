@@ -16,3 +16,6 @@ AGENTS.md (binding repo policy) → PRODUCT.md → ARCHITECTURE.md → SECURITY.
 
 ## Release promise
 Offline notes, searchable paper library, ordered anchored PDF annotations, manual knowledge graph, thesaurus, verifiable metadata and citation ordering, research log, portable backup, a locked/disabled Sensitive tab and Windows package. Optional local AI only after all core gates. No patient data until independent institutional approval and security validation.
+
+## GitHub handoff (1 December 2026)
+The original starter is now in this repository. For a fresh checkout, use `git clone https://github.com/WAniruddha/ResearchOS.git` inside the isolated source-only development environment, then enter ResearchOS; skip the git init and baseline commit steps above. The remote currently is public; do not commit any real research or personal data, and do not auto-push agent changes. Review repository visibility before future development. Read [the project discovery record](docs/reference/PROJECT_DISCUSSION.md) and [frontend proposal](docs/frontend/FRONTEND_DESIGN.md) as supplementary design references; binding scope remains PRODUCT.md, SECURITY.md and approved tickets. Start with R01 only. No app or test suite exists yet.

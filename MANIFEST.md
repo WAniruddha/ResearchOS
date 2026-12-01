@@ -58,3 +58,9 @@
 - `prompts/RELEASE.md`
 - `prompts/RESUME.md`
 - `prompts/REVIEW.md`
+
+## Repository supplements
+Original 57-file baseline retained in commit 7435edb67653b988114997f2e60b93b2a62aae4f. Two new reference documents (59 total files after handoff):
+- `docs/reference/PROJECT_DISCUSSION.md`
+- `docs/frontend/FRONTEND_DESIGN.md`
+README.md, MASTER.md and this inventory updated with discovery links. No application code or executable tests added.

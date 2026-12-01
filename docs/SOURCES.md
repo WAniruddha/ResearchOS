@@ -1,0 +1,21 @@
+# Upstream references (verify installed versions before use)
+Checked agent/architecture references 1 Dec 2026; other links are implementation documentation starting points, not proof of compatibility.
+- Codex skill layout: https://developers.openai.com/blog/skills-agents-sdk
+- Codex workflow: https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
+- Codex security: https://learn.chatgpt.com/docs/agent-approvals-security
+- Codex source/install: https://github.com/openai/codex
+- First Mate assumption: https://github.com/pandanax/firstmate/blob/main/README.md
+- Pi: https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent
+- Matt Pocock: https://github.com/mattpocock/skills/blob/main/skills/engineering/README.md
+- Electron security: https://www.electronjs.org/docs/latest/tutorial/security
+- Electron Forge: https://www.electronforge.io/
+- SQLite FTS5: https://www.sqlite.org/fts5.html
+- PDF.js: https://mozilla.github.io/pdf.js/
+- Tiptap: https://tiptap.dev/docs
+- CSL: https://citationstyles.org/ ; https://github.com/Juris-M/citeproc-js
+- Crossref: https://www.crossref.org/documentation/retrieve-metadata/rest-api/
+- Ollama: https://github.com/ollama/ollama/blob/main/docs/faq.mdx ; https://github.com/ollama/ollama/blob/main/docs/capabilities/embeddings.mdx
+- GLM: https://z.ai/blog/glm-5 ; https://docs.z.ai/
+- Whisper: https://github.com/openai/whisper
+- GDPR legal text: https://eur-lex.europa.eu/eli/reg/2016/679/oj (articles 5, 6, 9, 25, 32, 35, 89 as applicable; consult institution, no legal advice)
+- Playwright Electron: https://playwright.dev/docs/api/class-electron

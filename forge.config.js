@@ -10,6 +10,14 @@ module.exports = {
     },
   },
   rebuildConfig: { onlyModules: ['better-sqlite3'] },
-  makers: [{ name: '@electron-forge/maker-squirrel', platforms: ['win32'], config: { name: 'ResearchOS', authors: 'ResearchOS', iconUrl: '' } }],
+  makers: [{
+    name: '@electron-forge/maker-squirrel',
+    platforms: ['win32'],
+    config: {
+      name: 'ResearchOS',
+      authors: 'ResearchOS',
+      nuspecTemplate: require.resolve('./scripts/windows-installer.nuspectemplate'),
+    },
+  }],
   plugins: [{ name: '@electron-forge/plugin-auto-unpack-natives', config: {} }],
 };

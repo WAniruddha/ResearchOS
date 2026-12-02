@@ -1,6 +1,6 @@
 # Current development status
 
-**The owner accepted R01 for merge.** They downloaded and installed Windows build `358450ea01`, reviewed the interface and confirmed they could navigate it effectively. [Tested Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
+**R01 is merged and verified on `main` at `facf2426e1`.** The owner installed Windows build `358450ea01`, reviewed the interface and confirmed effective navigation. The merged build passed Windows installation and Linux desktop regression. [R01 pull request](https://github.com/WAniruddha/ResearchOS/pull/2) · [Post-merge results](evidence/R01-2026-12-02-attempt-2.md#post-merge-verification) · [Owner-tested installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 
 ## Session handoff · 2 December 2026
 
@@ -10,4 +10,4 @@
 - The Windows runner built the installer, installed it in a fresh account and launched the installed app twice. [Windows checks and installer evidence](evidence/R01-2026-12-02-attempt-2.md)
 - Linux screenshots, the original timing measurements and demo instructions are in the [Linux evidence](evidence/R01-2026-12-02-attempt-1.md). Build and test commands are in [desktop commands](docs/COMMANDS.md).
 
-The owner authorised committing the acceptance record and merging R01 into `main`. R02 begins with the [security and runtime boundary prompt](docs/plan/feature-prompts.md#r02--security-and-runtime-boundary) after verification on `main`.
+The next ticket is [R02 · Security and runtime boundary](docs/plan/feature-prompts.md#r02--security-and-runtime-boundary), on `feat/R02-security-foundation` from verified `main`.

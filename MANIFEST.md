@@ -64,3 +64,6 @@ Original 57-file baseline retained in commit 7435edb67653b988114997f2e60b93b2a62
 - `docs/reference/PROJECT_DISCUSSION.md`
 - `docs/frontend/FRONTEND_DESIGN.md`
 README.md, MASTER.md and this inventory updated with discovery links. No application code or executable tests added.
+
+## Execution playbook supplements (proposed planning branch)
+Added docs/plan/{README,feature-prompts,branch-workflow,quality-gates,feature-ledger,astai-reference-review}.md; docs/templates/{FEATURE_EVIDENCE,FIXTURE_PROVENANCE}.md; prompts/{REQUEST_CHANGES,REVIEW_BRANCH,MERGE_APPROVED,POST_MERGE}.md; .github/pull_request_template.md. Updated existing guidance/index/command/status files. No app code, CI execution or production data included.

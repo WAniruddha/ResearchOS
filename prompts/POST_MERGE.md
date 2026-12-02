@@ -1,0 +1,4 @@
+# Main verification after authorised merge
+```text
+Verify main contains the approved change and record actual merge SHA. Read AGENTS.md, docs/plan/quality-gates.md and feature ledger. On a clean main checkout with fresh synthetic profile, run locked install if needed, static, accumulated unit/integration/E2E, smoke, sanity, applicable stress/visual/security and build. Recheck changed acceptance paths and source/backup integrity. Launch actual desktop on main, verify ready and version/commit, provide manual steps and process status. If host cannot launch, report blocker. Update ledger MAIN_VERIFIED only on evidence; if failures stop and propose reviewed revert/repair branch, do not rewrite history or silently fix main. Stop and wait for next ticket. No push or release without separate permission.
+```

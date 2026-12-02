@@ -1,2 +1,4 @@
 # Daily prompt
 Read AGENTS.md, STATUS.md, BACKLOG.md and current ticket/ADR. Inspect Git status and last evidence. Identify smallest unblocked P0 ticket. State user-visible outcome, tests and risks; execute only that ticket via relevant skill with red-green-refactor. No scope creep, live data, network without approval, or auto merge. Run actual checks; review security and spec; demo synthetic behaviour; update STATUS and evidence. Report blockers, unrun checks and next action. If I describe a new feature, triage against 30-day scope before changing code.
+
+Use docs/plan/feature-prompts.md for the exact selected branch prompt and follow its mandatory launch/review gates. If a feature is awaiting owner review, do not select a new ticket. Use REQUEST_CHANGES.md or MERGE_APPROVED.md only on explicit user instruction.

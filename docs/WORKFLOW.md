@@ -13,3 +13,6 @@ Discover → spec/ticket (acceptance and exclusions) → plan files and tests �
 
 ## Daily rhythm
 10 min prioritise; one/two vertical slices; review and test; brief demo; update STATUS. Weekly gate based on working software. Use prompts/RESUME.md. Retrospective after each gate: one actionable improvement in workflow or test harness, not endless skill additions.
+
+## Mandatory branch-level manual gate
+Use [execution prompts](plan/feature-prompts.md), [branch workflow](plan/branch-workflow.md) and [quality gates](plan/quality-gates.md). After all applicable tests (including smoke/sanity/stress/visual), launch actual candidate desktop with synthetic profile, verify ready and stop for review. If GUI not possible, report blocker. Owner feedback stays on same branch, invalidates prior approval. Merge only with explicit exact-SHA authorization; run main verification before next stage. Do not auto-push. Ledger records each attempt.

@@ -1,0 +1,28 @@
+name: R01 Windows foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run bootstrap
+      - run: npm run check
+      - run: npm run test:e2e
+      - run: npm run test:smoke
+      - run: npm run test:sanity
+      - run: npm run make
+      - run: npm run test:package
+      - name: Smoke the installed application in the disposable runner
+        run: ./scripts/ci-installer-smoke.ps1

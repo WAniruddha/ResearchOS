@@ -1,9 +1,9 @@
 # Feature ledger
-Baseline: docs only. All implementation rows NOT_STARTED, no app/test results. Update one row per ticket and append attempt history; link evidence with exact base/candidate SHA, state and explicit owner approval. R13a/b and R14/R15 sub-slices are optional future subdivisions of parent tickets, not additional P0.
+Baseline: docs only. See individual rows for implementation status. Update one row per ticket and append attempt history; link evidence with exact base/candidate SHA, state and explicit owner approval. R13a/b and R14/R15 sub-slices are optional future subdivisions of parent tickets, not additional P0.
 
 | Ticket | Branch | Base SHA | Candidate SHA | Checks | Demo | Owner | Merge SHA / main verification |
 |---|---|---|---|---|---|---|---|
-| R01 | feat/R01-desktop-foundation | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R01 | feat/R01-desktop-foundation | 8fab077f6f1410bf5b0d529ca6376c048906df49 | Pending | IN_PROGRESS | NOT_RUN | Pending | — |
 | R02 | feat/R02-security-foundation | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R03 | feat/R03-local-storage | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R04 | feat/R04-workspace-editor | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
@@ -29,3 +29,5 @@ Baseline: docs only. All implementation rows NOT_STARTED, no app/test results. U
 
 ## Attempt history
 Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templates/FEATURE_EVIDENCE.md). Append date, ticket, head/base SHA, previous state, new state, reason, test evidence, user feedback/approval (exact SHA), remaining blockers, merge and main checks. Do not edit earlier failures out of history. No raw/private data or logs.
+
+- 2026-12-02 · R01 attempt 1 started from the verified merge of planning PR #1. Baseline has no executable suite. Exact dependency pins and local candidate commits approved by owner.

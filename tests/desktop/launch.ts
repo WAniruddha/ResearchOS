@@ -1,0 +1,58 @@
+import { _electron, expect } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createSyntheticProfile } from '../../src/main/profile';
+import { join } from 'node:path';
+import type { DesktopInfo } from '../../src/contracts/desktop';
+import { syntheticProfile } from '../../src/domain/workspace';
+
+export const expectedInfo: DesktopInfo = {
+  ...JSON.parse(readFileSync('dist/main/build.json', 'utf8')),
+  profile: syntheticProfile,
+};
+
+export async function launch() {
+  const packaged = process.env.R01_PACKAGED === '1';
+  const executable = process.platform === 'win32' ? 'ResearchOS.exe' : 'ResearchOS';
+  let packagePath = join(process.cwd(), 'out', 'ResearchOS-' + process.platform + '-' + process.arch, executable);
+  if (process.env.R01_INSTALLED_SMOKE === '1') {
+    if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS !== 'true' || !process.env.LOCALAPPDATA) {
+      throw new Error('Installed smoke requires a disposable Windows runner.');
+    }
+    packagePath = join(process.env.LOCALAPPDATA, 'ResearchOS', 'app-' + expectedInfo.version, executable);
+  }
+  const run = createSyntheticProfile(tmpdir(), [process.cwd()]);
+  const app = await _electron.launch({
+    env: { ...process.env, TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
+    chromiumSandbox: true, timeout: 15_000,
+    ...(packaged ? { executablePath: packagePath, args: [] }
+      : { args: ['.'] }),
+  }).catch(error => { run.remove(); throw error; });
+  const stopped = new Promise<{ code: number | null; signal: string | null }>(done => {
+    app.process().once('close', (code, signal) => done({ code, signal }));
+  });
+  async function close() {
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        setTimeout(() => BrowserWindow.getAllWindows()[0]?.close(), 40);
+      });
+      await expect(stopped).resolves.toEqual({ code: 0, signal: null });
+    } finally {
+      try { await app.close(); } finally { run.remove(); }
+    }
+    expect(existsSync(run.directory)).toBe(false);
+  }
+  try {
+    const page = await app.firstWindow();
+    const errors: string[] = [];
+    page.on('pageerror', () => errors.push('uncaught renderer error'));
+    page.on('crash', () => errors.push('renderer crash'));
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.getByText('R01 synthetic', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Build ' + expectedInfo.revision, { exact: true })).toBeVisible();
+    return { app, page, errors, close };
+  } catch (error) {
+    try { await app.close(); } finally { run.remove(); }
+    throw error;
+  }
+}

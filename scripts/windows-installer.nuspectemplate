@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
+  <metadata>
+    <id><%- name %></id>
+    <version><%- version %></version>
+    <title><%- title %></title>
+    <authors><%- authors %></authors>
+    <owners><%- owners %></owners>
+    <description><%- description %></description>
+    <copyright><%- copyright %></copyright>
+  </metadata>
+  <files>
+    <!-- Squirrel sets the base directory to Forge's staged Windows application. -->
+    <file src="**" target="lib\net45" />
+  </files>
+</package>

@@ -1,12 +1,13 @@
 # Current development status
-Baseline: documentation only. No application scaffold, test execution, Windows package or security validation exists yet.
-- Active ticket: none. Next: R01.
-- Gates G1–G7: NOT RUN.
-- Approved by owner: pending review of architecture and scope.
-- Known blockers: exact Windows toolchain/hardware unverified; First Mate checkout/version not selected; no institutional sensitive-data permission; no local model benchmark.
 
-## Session handoff (append one per session)
-Date / ticket / branch / status / changes / actual commands and results / evidence paths / decisions / risks / next action.
+**The owner accepted R01 for merge.** They downloaded and installed Windows build `358450ea01`, reviewed the interface and confirmed they could navigate it effectively. [Tested Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 
-## Planning supplement
-Execution playbook proposed on plan/execution-playbook; review/merge it before starting R01. All feature ledger rows remain NOT_STARTED, all app test/GUI gates NOT_RUN. No application code or CI run added by the planning change.
+## Session handoff · 2 December 2026
+
+- Planning PR #1 merged into `main` at `8fab077f6f1410bf5b0d529ca6376c048906df49`. The starting tree contained no app or tests.
+- The original Linux implementation was tested at `e0a891ff47865acf69c752e7219b4a8b35787272`. The Windows installer includes the packaging fix at `358450ea01dc59833ac5a173f873237b00b8ee7d`.
+- The sandboxed Linux desktop and package use only disposable synthetic data. The native SQLite/FTS5 result was 101 and 103 after reopening the database. Eighty measured app launches completed with no errors or surviving observed processes.
+- The Windows runner built the installer, installed it in a fresh account and launched the installed app twice. [Windows checks and installer evidence](evidence/R01-2026-12-02-attempt-2.md)
+- Linux screenshots, the original timing measurements and demo instructions are in the [Linux evidence](evidence/R01-2026-12-02-attempt-1.md). Build and test commands are in [desktop commands](docs/COMMANDS.md).
+
+The owner authorised committing the acceptance record and merging R01 into `main`. R02 begins with the [security and runtime boundary prompt](docs/plan/feature-prompts.md#r02--security-and-runtime-boundary) after verification on `main`.

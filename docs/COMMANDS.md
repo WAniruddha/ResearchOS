@@ -1,29 +1,44 @@
-# Command contract (R01 must implement and verify)
-These are target npm scripts, not existing runnable commands in this documentation starter.
+# R01 desktop commands
 
-| Script | Expected behaviour |
+Use Git and a dedicated synthetic-only development account or VM. Run these commands in the candidate checkout. The toolchain is Node 24.23.0 LTS and its bundled npm 11.21.3. Source rebuilding needs Python 3 and a C++ toolchain. On Windows x64 use Visual Studio 2022 Build Tools with Desktop development with C++ and the Windows SDK. The Windows workflow records actual compatibility when run.
+
+## Install and launch
+
+```sh
+npm ci --no-audit --no-fund
+npm run bootstrap
+npm run demo
+```
+
+The first two commands need approved dependency access. Bootstrap downloads the pinned Electron runtime, verifies the Electron headers against the SHA-256 in the script, and recompiles SQLite. The header archive is supplied as a file to node-gyp because its streaming extractor is incompatible with the patched tar 8 API. The lockfile pins the reviewed dev-only override. npm skips the implicit host-ABI SQLite build and permits the pinned Squirrel vendor script that selects the Windows packaging tools. The application, build and desktop tests work offline after setup on the verified platform.
+
+The demo opens Home and prints `R01_NATIVE` and `R01_WINDOW_READY` with the runtime versions, synthetic fixture result, build identity, profile alias and process ID. It uses two nested disposable OS temp directories. Electron owns the inner application profile. The launcher removes the outer directory after Chromium finishes flushing preferences. Direct execution of an unpacked binary also isolates its data but can leave Chromium preference files in OS temp after exit. Every launch starts with an empty workspace. Close the review window to end the demo. On native Windows the equivalent PowerShell command is `(Get-Process -Id <R01_WINDOW_READY_PID>).CloseMainWindow()`. On Linux use `kill -TERM <R01_WINDOW_READY_PID>`.
+
+## Checks
+
+| Command | Behaviour |
 |---|---|
-| npm ci | reproducible locked install after R01 lockfile |
-| npm run dev | Electron dev with isolated synthetic profile |
-| npm run lint | static lint, no warnings policy documented |
-| npm run typecheck | TypeScript strict no emit |
-| npm run test:unit | domain and UI behaviour |
-| npm run test:integration | temp SQLite/blob/IPC services |
-| npm run test:e2e | packaged/dev Electron UI using test profile |
-| npm run test:security | negative tests + synthetic canaries |
-| npm run check | lint/typecheck/unit/integration/security; explicit E2E separately |
-| npm run build | production bundle |
-| npm run make | Windows installer/package (verify platform) |
+| `npm run dev` or `npm run demo` | Build strict desktop modules and bundled frontend, then launch the real app with an isolated temporary directory. |
+| `npm run lint` / `npm run typecheck` | Lint with zero warnings allowed / check the whole TypeScript project with strict mode. |
+| `npm run test:unit` | Vitest domain/configuration and Testing Library navigation, locked state and identity retry. |
+| `npm run build` | Compile main, bundle preload and renderer, and stamp the Git revision. A dirty app tree also gets an input digest. |
+| `npm run test:integration` | Real on-disk SQLite/FTS reopen plus the actual named preload call in Electron. |
+| `npm run test:security` | Check sandbox and renderer isolation, the public bridge, blocked connections and popups. |
+| `npm run check` | Lint, typecheck, unit, build, integration and security in order. |
+| `npm run test:e2e` / `npm run test:sanity` | Keyboard navigation, theme switching and the locked status view in Electron. |
+| `npm run test:smoke` | Cold launch, navigate, close the window cleanly, remove the disposable profile and repeat. |
+| `npm run test:stress` | Twenty launches, four route and four theme changes per launch, source readiness timings, resource samples and child-process exit checks. Five-minute bound. |
+| `npm run test:visual` | Compare repeated renders, test focus and viewport bounds. Write candidate PNGs under `test-results/visual/<platform>`. Only the revision label is masked in the comparison copies. If a matching approved image exists in `tests/desktop/baselines/<platform>`, compare it byte for byte. |
+| `npm run package` / `npm run test:package` | Create the current platform's unpacked Forge app / run the two-launch smoke against that actual executable. |
+| `npm run make` | Native Windows only. Build the Squirrel installer under `out/make/squirrel.windows/x64/`. |
+| `git diff --check` | Check the candidate diff for whitespace errors. |
 
-R01 records exact Node/npm/Electron/SQLite versions, Windows build commands, test profile guard and how to run tests offline after install. Never set production data path in dev or tests. If a command is unsupported, report and update this doc rather than pretending it ran. No external API tests by default.
+Run `npm run build` before invoking individual desktop tests. The runner rejects a stale build. Playwright uses local debugger endpoints only in its disposable test processes. The owner demo starts directly without a debugging port or a web server. Linux tests require a sandbox-capable desktop or Xvfb. The source-only Linux validation VM uses an isolated network namespace and a 1920 × 1080, 96-DPI virtual display. Native Windows tests use the runner's desktop.
 
-## Additional R01 command contracts for owner review
-| Script | Expected behaviour |
-|---|---|
-| npm run test:smoke | actual Electron cold launch, ready, basic navigation, clean exit |
-| npm run test:sanity | changed workflow and adjacent regression |
-| npm run test:stress | bounded seeded stage workload, counts, p50/p95, peak RSS/disk and correctness |
-| npm run test:visual | deterministic synthetic screenshots/diffs, keyboard/accessibility checks documented |
-| npm run demo | actual visible desktop from current candidate, disposable isolated seeded review profile, readiness and build identity; no production paths |
+For manual Windows acceptance, use the same checkout and approved setup, then run `npm run check`, the individual E2E/smoke/sanity/stress/visual suites, `npm run make`, `npm run test:package` and `npm run demo`. Check a clean install, both themes and 100/125/150% display scaling in the synthetic profile. The Actions workflow additionally installs the generated installer silently in its disposable Windows account and smoke-tests the installed executable. Record the candidate SHA, Windows version and results in the R01 evidence.
 
-Implement and exercise these in R01; no empty passing scripts. Exact command arguments/filters for stage-specific workload, profile isolation and process shutdown must be recorded. npm run check is not a substitute for the additional gates. See [quality gates](plan/quality-gates.md).
+## Dependency record
+
+`package.json` contains exact direct pins. `package-lock.json` records transitive versions, registry URLs, integrity and licence metadata. Electron 45.6.0, Forge 8.0.1 and its Squirrel maker package the app. React 19.3.1, Vite 8.4.1, TypeScript 6.0.3, Zod 4.6.7 and better-sqlite3 13.2.0 implement the shell and local probe. The selected tools use MIT or Apache-2.0 licences. Results and unverified platforms are recorded in the [R01 evidence](../evidence/R01-2026-12-02-attempt-1.md).
+
+Node 24 is an LTS line. Electron's native-module ABI must be exercised in its own runtime. The Forge plugin unpacks the native binding from ASAR. [Node releases](https://nodejs.org/en/about/previous-releases) · [Electron native modules](https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules) · [Forge native unpacking](https://www.electronforge.io/config/plugins/auto-unpack-natives)

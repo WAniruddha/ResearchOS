@@ -1,8 +1,14 @@
 import { currentBuild } from './build-identity.mjs';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { build } from 'vite';
 
-writeFileSync('dist/main/build.json', JSON.stringify(currentBuild()) + '\n');
+const stamp = 'dist/main/build.json';
+rmSync(stamp, { force: true });
+const identity = currentBuild();
+const require = createRequire(import.meta.url);
+execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'tsconfig.desktop.json'], { stdio: 'inherit' });
 
 // A sandboxed preload may require Electron but cannot load neighbouring JS files.
 await build({
@@ -20,3 +26,6 @@ await build({
     rolldownOptions: { output: { entryFileNames: 'app.js', assetFileNames: 'app[extname]' } },
   },
 });
+
+if (identity.revision !== currentBuild().revision) throw new Error('Candidate changed during the build.');
+writeFileSync(stamp, JSON.stringify(identity) + '\n');

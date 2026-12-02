@@ -12,7 +12,8 @@
     ],
     "types": [
       "node"
-    ]
+    ],
+    "noEmitOnError": true
   },
   "include": [
     "src/main",

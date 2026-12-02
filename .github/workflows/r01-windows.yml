@@ -26,3 +26,10 @@ jobs:
       - run: npm run test:package
       - name: Smoke the installed application in the disposable runner
         run: ./scripts/ci-installer-smoke.ps1
+      - name: Upload the tested Windows installer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/R01-desktop-foundation'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: out/make/squirrel.windows/x64/*Setup.exe
+          archive: false
+          if-no-files-found: error

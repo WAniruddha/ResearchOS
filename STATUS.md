@@ -1,12 +1,13 @@
 # Current development status
-Baseline: documentation only. No application scaffold, test execution, Windows package or security validation exists yet.
-- Active ticket: R01 desktop foundation, in progress on feat/R01-desktop-foundation.
-- Gates G1–G7: NOT RUN.
-- Approved by owner: pending review of architecture and scope.
-- Known blockers: exact Windows toolchain/hardware unverified; First Mate checkout/version not selected; no institutional sensitive-data permission; no local model benchmark.
 
-## Session handoff (append one per session)
-Date / ticket / branch / status / changes / actual commands and results / evidence paths / decisions / risks / next action.
+**R01 desktop foundation is BLOCKED on native Windows verification.** The local feature branch is `feat/R01-desktop-foundation`. Linux source and packaged smoke, UI, integration, security and stress checks passed. Owner acceptance and the first visual baseline remain pending.
 
-## Planning supplement
-Planning PR #1 merged at 8fab077f6f1410bf5b0d529ca6376c048906df49. R01 began from a clean checkout. The documentation baseline has no executable tests.
+## Session handoff · 2 December 2026
+
+- Planning PR #1 merged into `main` at `8fab077f6f1410bf5b0d529ca6376c048906df49`. The starting tree contained no app or tests.
+- The tested implementation is `e0a891ff47865acf69c752e7219b4a8b35787272`. A local evidence-only checkpoint follows it. The exact checkout handoff is recorded in the local verification receipt.
+- The sandboxed Linux desktop and package use only disposable synthetic data. The native SQLite/FTS5 result was 101 and 103 after reopening the database. Eighty measured app launches completed with no errors or surviving observed processes.
+- Native Windows installation, native smoke, DPI review and remote Windows CI remain unverified. R01 has no remote branch or PR. R02 has not started.
+- [R01 evidence](evidence/R01-2026-12-02-attempt-1.md) contains commands, durations, review findings, screenshots and demo instructions. [Desktop commands](docs/COMMANDS.md) includes the native Windows verification procedure.
+
+The owner approved dependency acquisition and local feature commits. Feature acceptance, merge and release each require separate owner authority.

@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 
 function contains(root: string, candidate: string) {
@@ -17,7 +17,7 @@ function protectedPath(path: string): string {
 // Native launches and their supervisors choose the account's local temp location.
 // An ambient TEMP value (including a Windows short-name alias) is never a profile input.
 export function systemTempDirectory() {
-  return process.platform === 'win32' ? join(homedir(), 'AppData', 'Local', 'Temp') : '/tmp';
+  return process.platform === 'win32' ? join(userInfo().homedir, 'AppData', 'Local', 'Temp') : '/tmp';
 }
 
 export function createDesktopProfile(reviewParent: string | undefined, protectedRoots: readonly string[]) {

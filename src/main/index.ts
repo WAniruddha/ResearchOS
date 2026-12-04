@@ -1,13 +1,13 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildSchema, infoChannel, inspectSampleChannel, requestSampleChannel } from '../contracts/desktop';
 import { syntheticProfile } from '../domain/workspace';
 import { runFtsProbe } from '../infra/sqlite/probe';
 import { bundledAsset, desktopRequest, entryURL } from './policy';
 import { maintenanceAction, updateShortcut } from './maintenance';
-import { createDesktopProfile } from './profile';
+import { createDesktopProfile, systemTempDirectory } from './profile';
 import { SampleAccess, seedPublicSample } from './samples';
 
 const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -16,20 +16,20 @@ app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 protocol.registerSchemesAsPrivileged([{ scheme: 'researchos', privileges: { standard: true, secure: true } }]);
 
-function restrictSession(target: Session, servesDesktop: boolean) {
+function restrictSession(target: Session) {
   target.setPermissionCheckHandler(() => false);
   target.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   target.setDevicePermissionHandler(() => false);
   target.setDisplayMediaRequestHandler((_request, callback) => callback({}));
   target.on('will-download', event => event.preventDefault());
   target.webRequest.onBeforeRequest((request, respond) => {
-    respond({ cancel: !servesDesktop || !bundledAsset(request.method, request.url) });
+    respond({ cancel: !bundledAsset(request.method, request.url) });
   });
 }
 
 async function start() {
   const protectedRoots = [join(app.getPath('appData'), app.getName()), app.getAppPath()];
-  if (process.platform === 'win32' && process.env.LOCALAPPDATA) protectedRoots.push(join(process.env.LOCALAPPDATA, 'ResearchOS'));
+  if (process.platform === 'win32') protectedRoots.push(join(dirname(systemTempDirectory()), 'ResearchOS'));
   const reviewParent = process.env.RESEARCHOS_REVIEW_PARENT;
   const profile = createDesktopProfile(reviewParent, protectedRoots);
   // A supervisor owns the entire temp tree until Chromium has released its files.
@@ -50,11 +50,10 @@ async function start() {
   const native = runFtsProbe(profile.directory);
   console.log('R01_NATIVE ' + JSON.stringify({ ...native, electron: process.versions.electron, node: process.versions.node }));
 
+  app.on('session-created', restrictSession);
   await app.whenReady();
   Menu.setApplicationMenu(null);
-  restrictSession(session.defaultSession, false);
   const isolated = session.fromPartition('r02-synthetic', { cache: false });
-  restrictSession(isolated, true);
   isolated.protocol.handle('researchos', async request => {
     const asset = bundledAsset(request.method, request.url);
     if (!asset) return new Response(null, { status: 403 });

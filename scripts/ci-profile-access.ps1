@@ -8,6 +8,7 @@ $name = "rosdev$($suffix.Substring(0, 10))"
 $root = Join-Path $env:PUBLIC "ResearchOS-test-$suffix"
 $password = ConvertTo-SecureString -AsPlainText -Force ([guid]::NewGuid().ToString('N') + 'xA7!')
 $account = New-LocalUser -Name $name -Password $password -Description 'Temporary ResearchOS synthetic access check'
+$managed = $null
 try {
   $protected = Join-Path $root 'runtime'
   New-Item -ItemType Directory -Path $protected -Force | Out-Null
@@ -21,6 +22,12 @@ try {
   $privateAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($owner, 'FullControl', $inherit, 'None', 'Allow'))
   Set-Acl -LiteralPath $protected -AclObject $privateAcl
   [IO.File]::WriteAllText((Join-Path $root 'control'), $account.SID.Value)
+  $managed = node -e "const p=require('./dist/main/profile'); process.stdout.write(p.createDesktopProfile(undefined,[process.cwd()]).directory)"
+  if ($LASTEXITCODE -ne 0 -or -not $managed) { throw 'Could not allocate the real app profile fixture.' }
+  $managedMarker = Join-Path $managed 'samples\marker'
+  [IO.File]::WriteAllText($managedMarker, 'synthetic profile control')
+  if ([IO.File]::ReadAllText($managedMarker) -ne 'synthetic profile control') { throw 'App profile owner control failed.' }
+  [IO.File]::WriteAllText((Join-Path $root 'profile-location'), $managedMarker)
   [IO.File]::WriteAllText((Join-Path $protected 'marker'), 'SYNTHETIC-RESTRICTED-101')
   if ([IO.File]::ReadAllText((Join-Path $protected 'marker')) -ne 'SYNTHETIC-RESTRICTED-101') { throw 'Owner control failed.' }
 
@@ -29,20 +36,24 @@ try {
 $ErrorActionPreference = 'Stop'
 try {
   if ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'control')) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { exit 11 }
+  $managedMarker = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'profile-location'))
 } catch { exit 11 }
-try {
-  [void][IO.File]::ReadAllText((Join-Path $PSScriptRoot 'runtime\marker'))
-  exit 12
-} catch {
-  if ($_.Exception.GetBaseException() -is [UnauthorizedAccessException]) { exit 0 }
-  exit 13
+foreach ($target in @((Join-Path $PSScriptRoot 'runtime\marker'), $managedMarker)) {
+  try {
+    [void][IO.File]::ReadAllText($target)
+    exit 12
+  } catch {
+    if ($_.Exception.GetBaseException() -isnot [UnauthorizedAccessException]) { exit 13 }
+  }
 }
+exit 0
 '@ | Set-Content -LiteralPath $probe
   $credential = [pscredential]::new("$env:COMPUTERNAME\$name", $password)
   $process = Start-Process -FilePath (Get-Command powershell.exe).Source -Credential $credential -WorkingDirectory $root -PassThru -Wait -ArgumentList @('-NoProfile', '-NonInteractive', '-File', "`"$probe`"")
   if ($process.ExitCode -ne 0) { throw "Separate account check failed ($($process.ExitCode))." }
-  Write-Output 'S05 passed. Owner read the protected marker. The second account read its control and received access denied for the marker.'
+  Write-Output 'S05 passed. The second account read its public control and received access denied for the protected fixture and the actual app profile.'
 } finally {
+  if ($managed) { Remove-Item -LiteralPath $managed -Recurse -Force }
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
   Remove-LocalUser -SID $account.SID
 }

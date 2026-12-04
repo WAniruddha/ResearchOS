@@ -21,6 +21,16 @@ try {
   }
   $effective = Get-NetFirewallRule -PolicyStore ActiveStore -Name $rule
   if ($effective.Enabled -ne 'True' -or $effective.Action -ne 'Block') { throw 'The outbound block was not applied.' }
+  $native = Start-Process -FilePath $installed -PassThru
+  try {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+      Start-Sleep -Milliseconds 200
+      $native.Refresh()
+    } until ($native.HasExited -or $native.MainWindowTitle -eq 'Home · ResearchOS' -or [DateTime]::UtcNow -gt $deadline)
+    if ($native.HasExited -or $native.MainWindowTitle -ne 'Home · ResearchOS') { throw 'Direct installed launch did not reach Home.' }
+    if (-not $native.CloseMainWindow() -or -not $native.WaitForExit(15000) -or $native.ExitCode -ne 0) { throw 'Direct installed launch did not close cleanly.' }
+  } finally { if (-not $native.HasExited) { $native.Kill() } }
   npm run test:package
   if ($LASTEXITCODE -ne 0) { throw 'Installed offline package checks failed.' }
   Write-Output 'Installed executable passed under its outbound Windows Firewall block.'

@@ -180,9 +180,9 @@ export function Pages({ api, editor, flush, requested }: {
           {parents.has(p.id) && <button type="button" className="disclose" aria-label={(collapsed.has(p.id) ? 'Expand ' : 'Collapse ') + p.title}
             aria-expanded={!collapsed.has(p.id)} onClick={() => setCollapsed(prev => {
               const next = new Set(prev); if (next.has(p.id)) next.delete(p.id); else next.add(p.id); return next;
-            })}>{collapsed.has(p.id) ? '▸' : '▾'}</button>}
+            })} />}
           <button type="button" aria-pressed={p.id === selected} onClick={() => void selectPage(p.id)}>
-            {p.parent && <span aria-hidden="true">↳ </span>}{p.title}</button></li>)}</ul>}
+            {p.parent && <span className="child-branch" aria-hidden="true" />}{p.title}</button></li>)}</ul>}
       </section>
         {page && target && <section aria-label="Open page" className="open-page">{ancestors.length > 1 && <p className="breadcrumb" aria-label="Page breadcrumb">{ancestors.map(p => p.title).join(' / ')}</p>}
           <h2>{page.title}</h2>

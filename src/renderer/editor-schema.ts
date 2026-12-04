@@ -102,7 +102,6 @@ const task = Node.create({
       const state = next.attrs.state;
       toggle.setAttribute('aria-label', 'Task status');
       toggle.setAttribute('aria-checked', state === 'doing' ? 'mixed' : String(state === 'done'));
-      toggle.textContent = state === 'done' ? '✓' : state === 'doing' ? '−' : '□';
       return true;
     };
     update(node);

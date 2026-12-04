@@ -44,6 +44,11 @@ id: crypto.randomUUID(), kind: 'paragraph' as const,
         await editor.focus();
         await page.evaluate(() => window.scrollTo(0, 0));
         const metrics = await page.evaluate(() => ({ ratio: devicePixelRatio, width: innerWidth, scroll: document.documentElement.scrollWidth }));
+        const navOverflow = await page.getByRole('navigation', { name: 'Workspace' }).evaluate(nav => {
+          const edge = nav.closest('aside')!.getBoundingClientRect().right;
+          return Array.from(nav.querySelectorAll('button,small')).some(item => item.getBoundingClientRect().right > edge + 1);
+        });
+        expect(navOverflow).toBe(false);
         expect(metrics.ratio).toBeCloseTo(scale, 2);
         expect(metrics.scroll).toBeLessThanOrEqual(metrics.width + 1);
         const name = 'editor-' + theme + '-' + scale * 100 + '.png';

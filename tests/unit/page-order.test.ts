@@ -27,4 +27,3 @@ it('bounds titles and IDs and refuses unknown method arguments', () => {
     expect(workspaceRequestSchema.safeParse({ method: 'createPage', args: [{ ...payload, ...change }] }).success).toBe(false);
   }
 });
-

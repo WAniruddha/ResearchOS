@@ -54,4 +54,3 @@ pages: 1000, edits: 500, concurrentWinners: 1, staleWriters: 1,
 }));
   } finally { await service.close(); run.remove(); }
 }, 120000);
-

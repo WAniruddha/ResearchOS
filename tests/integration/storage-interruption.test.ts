@@ -67,4 +67,3 @@ it('discards interrupted restore staging and keeps the selected original profile
     expect(await service.handle(true, entryURL, 'listTree', [])).toMatchObject({ ok: true, data: { profiles: ['primary'], profile: 'primary', pages: [] } });
   } finally { await service.close(); run.remove(); }
 }, 30000);
-

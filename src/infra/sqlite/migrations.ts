@@ -64,4 +64,3 @@ export function migrate(db: Database.Database, target: number = schemaVersion) {
     }
   }).immediate();
 }
-

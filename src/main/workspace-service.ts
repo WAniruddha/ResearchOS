@@ -239,4 +239,3 @@ export class WorkspaceService {
     finally { if (this.catalog.open) { this.pages?.close(); this.catalog.close(); } }
   }
 }
-

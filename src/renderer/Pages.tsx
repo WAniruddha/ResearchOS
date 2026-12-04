@@ -138,4 +138,3 @@ export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
     </fieldset>
   </section>;
 }
-

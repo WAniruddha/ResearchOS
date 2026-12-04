@@ -13,4 +13,3 @@ export type WorkspaceError = keyof typeof workspaceErrors;
 export class WorkspaceFault extends Error {
   constructor(readonly code: WorkspaceError) { super(workspaceErrors[code]); }
 }
-

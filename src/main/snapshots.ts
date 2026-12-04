@@ -104,4 +104,3 @@ export function readSnapshot(directory: string, id: string) {
 export function verifySnapshot(directory: string, id: string) {
   return readSnapshot(directory, id).manifest;
 }
-

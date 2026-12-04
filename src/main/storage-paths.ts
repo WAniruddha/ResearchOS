@@ -37,4 +37,3 @@ export function databaseFile(directory: string, name: 'workspace.sqlite' | 'cata
   for (const suffix of ['-wal', '-shm', '-journal']) regularFile(path + suffix, false);
   return path;
 }
-

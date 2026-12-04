@@ -43,4 +43,3 @@ export type WorkspaceReply = z.infer<typeof workspaceReply>;
 export type WorkspaceAPI = {
   [K in WorkspaceMethod]: (...args: Extract<WorkspaceRequest, { method: K }>['args']) => Promise<WorkspaceReply>;
 };
-

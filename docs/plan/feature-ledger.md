@@ -5,7 +5,7 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 |---|---|---|---|---|---|---|---|
 | R01 | feat/R01-desktop-foundation | 8fab077f6f1410bf5b0d529ca6376c048906df49 | 358450ea01dc59833ac5a173f873237b00b8ee7d | Windows installer and Linux desktop regression passed | Verified on Linux · owner tested installed Windows app | OWNER_APPROVED · 2026-12-02 | [facf2426e1](https://github.com/WAniruddha/ResearchOS/commit/facf2426e1249a57b8930ae73965d7c4eb72416d) · MAIN_VERIFIED |
 | R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Owner tested Linux · native Windows runner | OWNER_APPROVED · Linux | ab3f9a05370c8e841dc9140fbd1895737d9b87ff · MAIN_VERIFIED |
-| R03 | feat/R03-local-storage | ab3f9a05370c8e841dc9140fbd1895737d9b87ff | Pending | IN_PROGRESS | NOT_RUN | Pending | — |
+| R03 | feat/R03-local-storage | ab3f9a05370c8e841dc9140fbd1895737d9b87ff | d711ec111ca2f6da0fb72a0924e70a543de8fc4a | Linux and native Windows PASS | Visible Linux demo and installed Windows automation | AWAITING_OWNER_REVIEW | — |
 | R04 | feat/R04-workspace-editor | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R05 | feat/R05-pdf-library | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R06 | feat/R06-source-annotations | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
@@ -45,3 +45,5 @@ Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templ
 - 2026-12-04 · R02 moved to AWAITING_OWNER_REVIEW at `f1d9975510`. The owner authorised the feature-branch push and Windows installer build. The installed executable passed under a Windows Firewall block, the separate-account checks passed, and the Linux packet capture observed zero application egress during the tested workflows. [Evidence and Windows owner steps](../../evidence/R02-2026-12-04-attempt-1.md)
 
 - 2026-12-04 · R02 MAIN_VERIFIED after PR #4 and post-merge Windows and Linux checks. R03 began from that same verified baseline. [Post-merge verification](../../evidence/R02-2026-12-04-attempt-1.md#r02-merge-and-main-verification)
+
+- 2026-12-04 · R03 moved to AWAITING_OWNER_REVIEW at `d711ec111c`. The owner authorised Windows CI for the feature branch. Local and installed checks passed. The Linux demo is available for owner acceptance. [Results and manual pass criteria](../../evidence/R03-2026-12-04-attempt-1.md)

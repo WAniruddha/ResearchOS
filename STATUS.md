@@ -1,6 +1,6 @@
 # Current development status
 
-**R03 is in development on `feat/R03-local-storage`.** This slice adds synthetic page storage, revision checks and backup restoration into a fresh profile.
+**R03 is awaiting owner review on Linux or Windows.** ResearchOS 0.1.2 at `d711ec111c` passed the storage, recovery and offline installer checks. The Linux Applications entry **ResearchOS** opens the review build. [Six steps and pass criteria](evidence/R03-2026-12-04-attempt-1.md#what-the-owner-can-test-on-linux) · [Tested Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47301441004/artifacts/15823489487)
 
 **R02 is merged and verified on `main` at `ab3f9a0537`.** The owner tested the Linux UI. Native Windows runners verified the installed app offline, its Start menu shortcut, keyboard navigation and account access. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/4) · [Post-merge checks](evidence/R02-2026-12-04-attempt-1.md#r02-merge-and-main-verification)
 
@@ -14,4 +14,4 @@
 - The Windows runner built the installer, installed it in a fresh account and launched the installed app twice. [Windows checks and installer evidence](evidence/R01-2026-12-02-attempt-2.md)
 - Linux screenshots, the original timing measurements and demo instructions are in the [Linux evidence](evidence/R01-2026-12-02-attempt-1.md). Build and test commands are in [desktop commands](docs/COMMANDS.md).
 
-R03 is the local-storage ticket. It follows owner acceptance, an authorised R02 merge and verification on `main`. [Feature ledger](docs/plan/feature-ledger.md)
+R04 is the workspace editor and search ticket. It follows owner acceptance and a verified merge of R03. [Feature ledger](docs/plan/feature-ledger.md)

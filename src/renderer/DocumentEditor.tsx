@@ -117,29 +117,32 @@ function EditorSession(props: Props & { document: EditorDocument }) {
   const toggle = (mark: string) => editor?.chain().focus().toggleMark(mark).run();
   const closeMenu = () => { setMenu(false); if (toolbarMenu.current) menuTrigger.current?.focus(); else editor?.view.focus(); };
   return <section ref={panel} className="document" aria-label="Page editor">
-    <div className="editor-bar"><div role="group" aria-label="Text formatting">
-      <button type="button" aria-label="Bold" onClick={() => toggle('bold')}><b>B</b></button>
-      <button type="button" aria-label="Italic" onClick={() => toggle('italic')}><i>I</i></button>
-      <button type="button" onClick={() => { if (editor) undo(editor.state, editor.view.dispatch); editor?.view.focus(); }}>Undo</button>
-      <button type="button" onClick={() => { if (editor) redo(editor.state, editor.view.dispatch); editor?.view.focus(); }}>Redo</button>
-      <button type="button" ref={menuTrigger} onClick={() => { toolbarMenu.current = true; setMenu(true); }}>Insert block</button>
-      <button type="button" onClick={() => editor && moveBlock(editor, -1)} aria-label="Move block up">↑</button>
-      <button type="button" onClick={() => editor && moveBlock(editor, 1)} aria-label="Move block down">↓</button>
-    </div><span><span>Autosave</span> · <output aria-label="Save state">{save?.status ?? 'Saved'}</output></span></div>
-    {menu && <BlockMenu close={closeMenu} select={kind => { setMenu(false); if (editor) insertBlock(editor, kind); }} />}
-    {save?.error && <div role="alert" className="editor-error">{save.error === 'STALE'
-      ? 'A newer revision exists. Your draft is still open.' : 'Save failed. Your draft is still open. ' + workspaceErrors[save.error]}{' '}
-      {save.error === 'STALE' ? <button type="button" onClick={async () => {
-        const reply = await api.read({ profile, id });
-        if (reply.ok) setCompared(reply.data); else setMessage(workspaceErrors[reply.code]);
-      }}>Compare saved version</button> : <button type="button" onClick={() => { void save.flush(true); }}>Retry save</button>}
-      <button type="button" onClick={() => void saveCopy()}>Save as new page</button>
-      <button type="button" onClick={() => props.recover()}>Discard draft and reload</button></div>}
-    {compared && <section aria-label="Saved version"><h3>Saved revision {compared.revision}</h3>
-      <pre>{compared.blocks.map(blockText).join('\n') || 'Empty page'}</pre>
-      <button type="button" onClick={() => { setCompared(undefined); props.recover(id); }}>Use saved version</button>
-      <button type="button" onClick={() => { setCompared(undefined); void save!.overwriteReviewed(compared.revision); }}>Save my draft over this revision</button>
-    </section>}
+    <div className="editor-tools">
+      <div className="editor-bar"><div role="group" aria-label="Text formatting">
+        <button type="button" aria-label="Bold" onClick={() => toggle('bold')}><b>B</b></button>
+        <button type="button" aria-label="Italic" onClick={() => toggle('italic')}><i>I</i></button>
+        <button type="button" onClick={() => { if (editor) undo(editor.state, editor.view.dispatch); editor?.view.focus(); }}>Undo</button>
+        <button type="button" onClick={() => { if (editor) redo(editor.state, editor.view.dispatch); editor?.view.focus(); }}>Redo</button>
+        <button type="button" ref={menuTrigger} onClick={() => { toolbarMenu.current = true; setMenu(true); }}>Insert block</button>
+        <button type="button" onClick={() => editor && moveBlock(editor, -1)} aria-label="Move block up">↑</button>
+        <button type="button" onClick={() => editor && moveBlock(editor, 1)} aria-label="Move block down">↓</button>
+      </div><span><span>Autosave</span> · <output aria-label="Save state">{save?.status ?? 'Saved'}</output></span></div>
+      {menu && <BlockMenu close={closeMenu} select={kind => { setMenu(false); if (editor) insertBlock(editor, kind); }} />}
+      {save?.error && <div role="alert" className="editor-error">{save.error === 'STALE'
+        ? 'A newer revision exists. Your draft is still open.' : 'Save failed. Your draft is still open. ' + workspaceErrors[save.error]}{' '}
+        {save.error === 'STALE' ? <button type="button" onClick={async () => {
+          const reply = await api.read({ profile, id });
+          if (reply.ok) setCompared(reply.data); else setMessage(workspaceErrors[reply.code]);
+        }}>Compare saved version</button> : <button type="button" onClick={() => { void save.flush(true); }}>Retry save</button>}
+        <button type="button" onClick={() => void saveCopy()}>Save as new page</button>
+        <button type="button" onClick={() => props.recover()}>Discard draft and reload</button></div>}
+      {message && <p role="status">{message}</p>}
+      {compared && <section aria-label="Saved version"><h3>Saved revision {compared.revision}</h3>
+        <pre>{compared.blocks.map(blockText).join('\n') || 'Empty page'}</pre>
+        <button type="button" onClick={() => { setCompared(undefined); props.recover(id); }}>Use saved version</button>
+        <button type="button" onClick={() => { setCompared(undefined); void save!.overwriteReviewed(compared.revision); }}>Save my draft over this revision</button>
+      </section>}
+    </div>
     <div ref={host} className="editor-host" />
     <div className="block-options">
       {activeNode?.type.name === 'task' && <label>Task state<select value={activeNode.attrs.state}
@@ -159,9 +162,9 @@ function EditorSession(props: Props & { document: EditorDocument }) {
       {initial.backlinks.map(p => <button key={p.id} type="button" onClick={() => props.openPage(p.id)}>{p.title}</button>)}</section>}
     {initial.review && <details className="review-tools"><summary>Review tools</summary><button type="button" disabled={save?.status !== 'Saved' || failOnce.current} onClick={() => {
       failOnce.current = true;
-      setMessage('Click in the page body and type a space followed by “retry proof”. When Autosave shows Error, choose Retry save.');
+      editor?.view.focus();
+      setMessage('Type a space followed by “retry proof” in the page body. When Autosave shows Error, choose Retry save.');
     }}>Simulate next write failure</button></details>}
-    {message && <p role="status">{message}</p>}
   </section>;
 }
 export function DocumentEditor(props: Props) {

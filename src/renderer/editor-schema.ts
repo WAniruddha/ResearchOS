@@ -5,6 +5,7 @@ import { uuid } from '../contracts/pages';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Fragment, Slice, type Node as PMNode, type DOMOutputSpec } from '@tiptap/pm/model';
 import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { type Block, type Run } from '../domain/document';
 
 type Kind = Block['kind'];
@@ -136,13 +137,8 @@ const equation = Node.create({
       const value = next.textContent;
       try {
         if (value.length > 2048) throw new Error();
-        if (value) {
-          katex.render(value, preview, { output: 'mathml', trust: false, strict: 'error', throwOnError: true, maxExpand: 100, maxSize: 8 });
-          // Chromium maps a lone identifier to a mathematical Unicode glyph that minimal system fonts can lack.
-          for (const identifier of preview.querySelectorAll('mi:not([mathvariant])')) {
-            if (Array.from(identifier.textContent ?? '').length === 1) identifier.classList.add('equation-variable');
-          }
-        } else preview.textContent = 'Type a LaTeX equation';
+        if (value) katex.render(value, preview, { output: 'htmlAndMathml', trust: false, strict: 'error', throwOnError: true, maxExpand: 100, maxSize: 8 });
+        else preview.textContent = 'Type a LaTeX equation';
       } catch { preview.textContent = 'Check the equation syntax'; }
       return true;
     };

@@ -39,6 +39,13 @@ describe('read-only desktop boundary', () => {
     for (const url of ['file:///synthetic.txt', 'https://example.invalid/', entryURL + 'private', entryURL + 'Untrusted.js', entryURL + 'app.js?other']) {
       expect(bundledAsset('GET', url)).toBeUndefined();
     }
+    expect(bundledAsset('GET', entryURL + 'fonts/KaTeX_Math-Italic.woff2')).toEqual({
+      name: 'fonts/KaTeX_Math-Italic.woff2', type: 'font/woff2',
+    });
+    for (const path of ['fonts/something.woff2', 'fonts/KaTeX_Math-Italic.js', 'fonts/KaTeX_Math-Italic.woff2?v=1']) {
+      expect(bundledAsset('GET', entryURL + path)).toBeUndefined();
+    }
+    expect(bundledAsset('POST', entryURL + 'fonts/KaTeX_Math-Italic.woff2')).toBeUndefined();
     expect(bundledAsset('POST', entryURL)).toBeUndefined();
   });
 });

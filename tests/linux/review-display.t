@@ -17,6 +17,11 @@ die "No free test display" unless defined $number;
 my $display = ":$number";
 my $authority = tempdir(CLEANUP => 1) . '/xauth';
 open my $file, '>', $authority or die $!; close $file;
+chmod 0600, $authority or die $!;
+# With an empty cookie database, starting the server would fall back to host access.
+# /bin/false substitutes for Xephyr here and keeps the negative check off the desktop.
+system 'perl', "$Bin/../../scripts/linux-review-display.pl", '/bin/false', $display, $authority;
+is($? >> 8, 2, 'launcher rejects missing authentication before starting a server');
 open my $random, '<:raw', '/dev/urandom' or die $!;
 read($random, my $cookie, 16) == 16 or die "Could not allocate test cookie";
 close $random;
@@ -25,7 +30,7 @@ print {$auth} "add $display . ", unpack('H*', $cookie), "\n";
 close $auth or die "Could not initialise test authority";
 
 my $server = fork // die $!;
-if ($server == 0) { exec 'bash', "$Bin/../../scripts/linux-review-display.sh", $xephyr, $display, $authority or die $!; }
+if ($server == 0) { exec 'perl', "$Bin/../../scripts/linux-review-display.pl", $xephyr, $display, $authority or die $!; }
 END { if ($server) { kill 'TERM', $server; waitpid($server, 0); } }
 
 sub wait_until {
@@ -43,9 +48,16 @@ my $outer = wait_until(sub {
 }) or BAIL_OUT('The private review display did not open');
 local $ENV{XAUTHORITY} = $authority;
 my $inner = X11::Protocol->new($display);
+my ($size_hints) = $host->GetProperty($outer, $host->atom('WM_NORMAL_HINTS'), $host->atom('WM_SIZE_HINTS'), 0, 18, 0);
+my @hints = unpack('L*', $size_hints);
+is_deeply([@hints[5, 6]], [620, 480], 'host publishes the supported minimum size');
 my $window = $inner->new_rsrc;
 $inner->CreateWindow($window, $inner->root, 'InputOutput', 'CopyFromParent', 'CopyFromParent', 0, 0, 400, 300, 0);
 $inner->ChangeProperty($window, $inner->atom('WM_CLASS'), $inner->atom('STRING'), 8, 'Replace', "researchos\0researchos\0");
+my $wm_protocols = $inner->atom('WM_PROTOCOLS');
+my $wm_delete = $inner->atom('WM_DELETE_WINDOW');
+$inner->ChangeProperty($window, $wm_protocols, $inner->atom('ATOM'), 32, 'Replace', pack('L', $wm_delete));
+$inner->{event_handler} = 'queue';
 $inner->MapWindow($window);
 $inner->flush;
 
@@ -58,4 +70,30 @@ for my $size ([1280, 800], [1853, 1011], [800, 600], [1280, 800]) {
         return $g{x} == 0 && $g{y} == 0 && $g{width} == $w && $g{height} == $h;
     }), "review client fills ${w}x${h}");
 }
+
+my $host_delete = $host->atom('WM_DELETE_WINDOW');
+my $host_protocols = $host->atom('WM_PROTOCOLS');
+my ($property) = $host->GetProperty($outer, $host_protocols, $host->atom('ATOM'), 0, 64, 0);
+ok(grep({ $_ == $host_delete } unpack('L*', $property)), 'outer window supports graceful close')
+    or BAIL_OUT('The desktop would kill the display when the user closes the window');
+
+for (1..2) {
+    $host->SendEvent($outer, 0, 0, $host->pack_event(name => 'ClientMessage', format => 32,
+        window => $outer, type => $host_protocols, data => pack('L5', $host_delete, 0, 0, 0, 0)));
+    $host->flush;
+    ok(wait_until(sub {
+        $inner->GetInputFocus; # A round trip also queues incoming events.
+        while (my %event = $inner->dequeue_event) {
+            return 1 if $event{name} eq 'ClientMessage' && $event{window} == $window
+                && $event{type} == $wm_protocols && unpack('L', $event{data}) == $wm_delete;
+        }
+        return;
+    }), 'inner app receives the actual close request');
+    my %state = $host->GetWindowAttributes($outer);
+    is($state{map_state}, 'Viewable', 'the app can veto the close');
+}
+$inner->DestroyWindow($window);
+$inner->flush;
+ok(wait_until(sub { my %a = $host->GetWindowAttributes($outer); return $a{map_state} eq 'Unmapped' }),
+    'outer window closes after the app accepts');
 done_testing();

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { launchNotebook } from './launch';
+import { launch, launchNotebook } from './launch';
 import { createDesktopProfile } from '../../src/main/profile';
 
 test('@sanity @e2e autosave feedback explains the next edit, holds a failed write open, retries and flushes on close', async () => {
@@ -13,14 +13,16 @@ test('@sanity @e2e autosave feedback explains the next edit, holds a failed writ
     await expect(body).toContainText('Quartz observations');
     await expect(page.getByText('Autosave', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save title' })).toHaveCount(0);
+    await body.locator('p').first().click();
+    await page.keyboard.press('End');
     const before = await body.textContent();
     await page.getByText('Review tools', { exact: true }).click();
     await page.getByRole('button', { name: 'Simulate next write failure' }).click();
     const instruction = page.getByText(/type .*retry proof/i);
     await expect(instruction).toBeVisible();
     expect(await body.textContent()).toBe(before);
-    await body.locator('p').first().click();
-    await page.keyboard.press('End'); await page.keyboard.type(' Retry quartz.');
+    await expect(body).toBeFocused();
+    await page.keyboard.type(' Retry quartz.');
     await expect(page.getByRole('alert')).toContainText('Save failed');
     await expect(instruction).toHaveCount(0);
     await first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
@@ -150,4 +152,44 @@ test('@sanity all editor controls stay frozen while recovery copies the retained
     await expect(page.getByLabel('Save state')).toHaveText('Saved');
     await expect(body).toContainText('retained');
   } finally {await close();}
+});
+
+test('@e2e @sanity autosave feedback and Retry stay in view when editing the end of a long page', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    await page.evaluate(async () => {
+      const api = window.researchOS!;
+      const id = crypto.randomUUID();
+      const created = await api.workspace.createPage({ profile: 'primary', id, parent: null, title: 'Autosave scroll test' });
+      if (!created.ok) throw new Error(created.code);
+      const saved = await api.editor!.save({ profile: 'primary', id, revision: 1,
+        blocks: Array.from({ length: 48 }, (_, i) => ({
+          id: crypto.randomUUID(), kind: 'paragraph', runs: [{ text: 'Quartz observation ' + (i + 1) + ' · ' + 'sample '.repeat(16) }]
+        })) });
+      if (!saved.ok) throw new Error(saved.code);
+    });
+    await page.getByRole('navigation').getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('region', { name: 'Page list' }).getByRole('button', { name: 'Autosave scroll test' }).click();
+    const body = page.getByRole('textbox', { name: 'Page body' });
+    const last = body.locator('p').last();
+    await last.click();
+    await page.keyboard.press('End');
+    await page.getByText('Review tools', { exact: true }).click();
+    await page.getByRole('button', { name: 'Simulate next write failure' }).click();
+    await expect(page.getByText(/type .*retry proof/i)).toBeInViewport();
+    await page.keyboard.type(' retry proof');
+    const state = page.getByLabel('Save state');
+    await expect(state).toHaveText('Error');
+    await expect(state).toBeInViewport();
+    const retry = page.getByRole('button', { name: 'Retry save' });
+    await expect(retry).toBeInViewport();
+    await expect(last).toBeInViewport();
+    await retry.click();
+    await expect(state).toHaveText('Saved');
+    await expect(last).toContainText('retry proof');
+  } finally {
+    const retry = page.getByRole('button', { name: 'Retry save' });
+    if (await retry.count()) await retry.click();
+    await close();
+  }
 });

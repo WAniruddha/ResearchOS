@@ -1,6 +1,33 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createDesktopProfile } from '../../src/main/profile';
 import { launch, launchNotebook } from './launch';
+
+async function expectPaintedPower(preview: Locator, variable: string) {
+  const semantic = preview.locator('msup');
+  await expect(semantic.locator('mi')).toHaveText(variable);
+  await expect(semantic.locator('mn')).toHaveText('2');
+  const visual = preview.locator('.katex-html');
+  const base = visual.getByText(variable, { exact: true });
+  const exponent = visual.getByText('2', { exact: true });
+  await expect(base).toBeVisible();
+  await preview.evaluate(async () => { await document.fonts.ready; });
+  // Layout bounds alone cannot detect a missing glyph on a minimal system.
+  const visible = await preview.screenshot({ caret: 'hide' });
+  await base.evaluate(element => { element.style.visibility = 'hidden'; });
+  const hidden = await preview.screenshot({ caret: 'hide' });
+  await base.evaluate(element => { element.style.removeProperty('visibility'); });
+  expect(visible.equals(hidden), 'the base ' + variable + ' must paint pixels').toBe(false);
+  const lower = (await base.boundingBox())!;
+  const upper = (await exponent.boundingBox())!;
+  expect(upper.height).toBeLessThan(lower.height);
+  expect(upper.y + upper.height).toBeLessThan(lower.y + lower.height);
+  const hasLocalFace = await base.evaluate(element => {
+    const family = getComputedStyle(element).fontFamily.split(',')[0]!.trim().replaceAll('"', '');
+    return family.startsWith('KaTeX_') && Array.from(document.fonts).some(face =>
+      face.family.replaceAll('"', '') === family && face.status === 'loaded');
+  });
+  expect(hasLocalFace).toBe(true);
+}
 
 test('@e2e @sanity @package-storage saves nested blocks and a visible equation preview, resolves links and finds the body after a native restart', async () => {
   const profile = createDesktopProfile(undefined, [process.cwd()]);
@@ -31,22 +58,16 @@ test('@e2e @sanity @package-storage saves nested blocks and a visible equation p
       await page.keyboard.press('Enter');
       await page.keyboard.type('x^2');
       const preview = body.getByLabel('Equation preview');
-      const base = preview.locator('msup > mi');
-      const exponent = preview.locator('msup > mn');
-      await expect(base).toHaveText('x');
-      await expect(exponent).toHaveText('2');
-      // A MathML element can have bounds even when the installed font draws no glyph.
-      const visible = await preview.screenshot({ caret: 'hide' });
-      await base.evaluate(mi => { mi.style.visibility = 'hidden'; });
-      const hidden = await preview.screenshot({ caret: 'hide' });
-      await base.evaluate(mi => { mi.style.removeProperty('visibility'); });
-      expect(visible.equals(hidden), 'the base x must paint pixels').toBe(false);
-      expect((await exponent.boundingBox())!.y).toBeLessThan((await base.boundingBox())!.y);
+      await expectPaintedPower(preview, 'x');
       for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
       await expect(preview).toHaveText('Type a LaTeX equation');
-      await page.keyboard.type('x^2');
-      await expect(base).toHaveText('x');
-      await expect(exponent).toHaveText('2');
+      for (const [source, variable] of [['\\mathbf{x}^2', 'x'], ['\\mathbb{R}^2', 'R'], ['x^2', 'x']] as const) {
+        await page.keyboard.press('Home');
+        await page.keyboard.press('Shift+End');
+        await page.keyboard.type(source);
+        await expect(preview.locator('annotation')).toHaveText(source);
+        await expectPaintedPower(preview, variable);
+      }
       await page.getByRole('button', { name: 'Insert block' }).click();
       await page.getByRole('option', { name: 'Checklist' }).click();
       await page.keyboard.type('needlequartz');

@@ -1,10 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { infoChannel, replySchema } from '../../src/contracts/desktop';
-import { createSyntheticProfile } from '../../src/main/profile';
+import { createSyntheticProfile, systemTempDirectory } from '../../src/main/profile';
 import { bundledAsset, desktopRequest, entryURL } from '../../src/main/policy';
 import { SampleAccess } from '../../src/main/samples';
 
@@ -24,7 +22,7 @@ describe('read-only desktop boundary', () => {
     const getInfo = (trusted: boolean, url: string | undefined, args: unknown[]) =>
       desktopRequest(trusted, url, infoChannel, args, info, samples);
     expect(getInfo(true, entryURL, [])).toEqual({ ok: true, data: info });
-    expect(getInfo(false, entryURL, [])).toEqual({ ok: false, code: 'DENIED' });
+    expect(getInfo(false, entryURL, [])).toEqual({ ok: false, code: 'DENIED', message: 'Operation unavailable.' });
     expect(getInfo(true, entryURL + 'frame', []).ok).toBe(false);
     expect(getInfo(true, undefined, []).ok).toBe(false);
     expect(getInfo(true, entryURL, ['unexpected']).ok).toBe(false);
@@ -46,7 +44,8 @@ describe('read-only desktop boundary', () => {
 });
 
 it('allocates unique disposable directories and refuses a root inside the project', () => {
-  const base = mkdtempSync(join(tmpdir(), 'r01-unit-'));
+  const outer = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
+  const base = outer.directory;
   try {
     expect(() => createSyntheticProfile(base, [base])).toThrow('external temporary directory');
     const first = createSyntheticProfile(base, []);
@@ -57,5 +56,5 @@ it('allocates unique disposable directories and refuses a root inside the projec
     expect(existsSync(first.directory)).toBe(false);
     expect(existsSync(second.directory)).toBe(true);
     second.remove();
-  } finally { rmSync(base, { recursive: true, force: true }); }
+  } finally { outer.remove(); }
 });

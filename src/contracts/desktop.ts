@@ -25,8 +25,10 @@ export function parseDesktopRequest(channel: string, args: unknown[]): DesktopRe
     if (result.success) return { channel, handle: result.data[0] };
   }
 }
-export const denied = { ok: false, code: 'DENIED' } as const;
-const denialSchema = z.strictObject({ ok: z.literal(false), code: z.literal('DENIED') });
+export const denied = { ok: false, code: 'DENIED', message: 'Operation unavailable.' } as const;
+export const restricted = { ok: false, code: 'RESTRICTED', message: 'Restricted sample blocked. Nothing was imported.' } as const;
+const denialSchema = z.strictObject({ ok: z.literal(false), code: z.literal(denied.code), message: z.literal(denied.message) });
+const restrictionSchema = z.strictObject({ ok: z.literal(false), code: z.literal(restricted.code), message: z.literal(restricted.message) });
 export const buildSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   revision: z.string().regex(/^[a-f0-9]{40}(-working\.[a-f0-9]{12})?$/),
@@ -36,9 +38,10 @@ export const replySchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), data: infoSchema }),
   denialSchema,
 ]);
-export const grantSchema = z.discriminatedUnion('ok', [
+export const grantSchema = z.union([
   z.strictObject({ ok: z.literal(true), data: z.strictObject({ handle: handleSchema }) }),
-  z.strictObject({ ok: z.literal(false), code: z.enum(['DENIED', 'RESTRICTED']) }),
+  denialSchema,
+  restrictionSchema,
 ]);
 export const inspectionSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), data: z.strictObject({ bytes: z.int().min(0).max(65_536) }) }),

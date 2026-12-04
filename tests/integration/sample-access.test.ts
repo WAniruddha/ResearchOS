@@ -1,20 +1,21 @@
-import { linkSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { linkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { SampleAccess } from '../../src/main/samples';
+import { createSyntheticProfile, systemTempDirectory } from '../../src/main/profile';
 import { desktopRequest, entryURL } from '../../src/main/policy';
 import { infoChannel, inspectSampleChannel, requestSampleChannel } from '../../src/contracts/desktop';
 
-const roots: string[] = [];
+const fixtures: ReturnType<typeof createSyntheticProfile>[] = [];
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'researchos-samples-'));
-  roots.push(root);
+  const profile = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
+  fixtures.push(profile);
+  const root = profile.samples;
   writeFileSync(join(root, 'public.txt'), 'Quartz reference sample.\n');
   return root;
 }
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const profile of fixtures.splice(0)) profile.remove();
 });
 
 it('issues a one-use grant for the public sample and refuses a restricted sample before opening a file', () => {
@@ -24,9 +25,9 @@ it('issues a one-use grant for the public sample and refuses a restricted sample
   expect(reply.ok).toBe(true);
   if (!reply.ok) throw new Error('Expected a public sample grant.');
   expect(samples.inspect(reply.data.handle)).toEqual({ ok: true, data: { bytes: 25 } });
-  expect(samples.inspect(reply.data.handle)).toEqual({ ok: false, code: 'DENIED' });
+  expect(samples.inspect(reply.data.handle)).toEqual({ ok: false, code: 'DENIED', message: 'Operation unavailable.' });
   rmSync(root, { recursive: true });
-  expect(samples.request('restricted')).toEqual({ ok: false, code: 'RESTRICTED' });
+  expect(samples.request('restricted')).toEqual({ ok: false, code: 'RESTRICTED', message: 'Restricted sample blocked. Nothing was imported.' });
 });
 
 it('scopes a grant to its window, file identity, lifetime and latest selection', () => {
@@ -89,7 +90,7 @@ it('denies 1,000 invalid requests through the desktop policy and keeps the norma
     const before = performance.now();
     const reply = desktopRequest(...cases[i % cases.length]!, info, samples);
     durations.push(performance.now() - before);
-    expect(reply).toEqual({ ok: false, code: 'DENIED' });
+    expect(reply).toEqual({ ok: false, code: 'DENIED', message: 'Operation unavailable.' });
   }
   const elapsedMs = performance.now() - start;
   durations.sort((a, b) => a - b);

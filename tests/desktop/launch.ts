@@ -1,7 +1,6 @@
 import { _electron, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { createSyntheticProfile } from '../../src/main/profile';
+import { createSyntheticProfile, systemTempDirectory } from '../../src/main/profile';
 import { join } from 'node:path';
 import type { DesktopInfo } from '../../src/contracts/desktop';
 import { syntheticProfile } from '../../src/domain/workspace';
@@ -21,9 +20,9 @@ export async function launch() {
     }
     packagePath = join(process.env.LOCALAPPDATA, 'ResearchOS', 'app-' + expectedInfo.version, executable);
   }
-  const run = createSyntheticProfile(tmpdir(), [process.cwd()]);
+  const run = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
   const app = await _electron.launch({
-    env: { ...process.env, TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
+    env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
     chromiumSandbox: true, timeout: 15_000,
     ...(packaged ? { executablePath: packagePath, args: [] }
       : { args: ['.'] }),
@@ -31,12 +30,13 @@ export async function launch() {
   const stopped = new Promise<{ code: number | null; signal: string | null }>(done => {
     app.process().once('close', (code, signal) => done({ code, signal }));
   });
-  async function close() {
+  async function close(inspectAfterExit?: (directory: string) => void) {
     try {
       await app.evaluate(({ BrowserWindow }) => {
         setTimeout(() => BrowserWindow.getAllWindows()[0]?.close(), 40);
       });
       await expect(stopped).resolves.toEqual({ code: 0, signal: null });
+      inspectAfterExit?.(run.directory);
     } finally {
       try { await app.close(); } finally { run.remove(); }
     }

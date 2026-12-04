@@ -58,7 +58,7 @@ test('@visual keyboard-accessible empty, locked, loading and error states', asyn
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('researchos:desktop-info');
       ipcMain.handle('researchos:desktop-info', () => new Promise(resolve => {
-        ipcMain.once('r01-test-deny', () => resolve({ ok: false, code: 'DENIED' }));
+        ipcMain.once('r01-test-deny', () => resolve({ ok: false, code: 'DENIED', message: 'Operation unavailable.' }));
       }));
     });
     await page.reload();

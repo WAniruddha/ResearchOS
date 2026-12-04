@@ -19,7 +19,7 @@ function SampleReview({ api }: { api: DesktopAPI | undefined }) {
         const receipt = await api?.inspectSample(grant.data.handle);
         if (receipt?.ok) result = 'Public sample verified (' + receipt.data.bytes + ' bytes).';
       } else if (grant?.ok === false && grant.code === 'RESTRICTED' && name === 'restricted') {
-        result = 'Restricted sample blocked. Nothing was imported.';
+        result = grant.message;
       }
     } catch {
       // A lost desktop connection must be shown as unavailable, never as a policy decision.

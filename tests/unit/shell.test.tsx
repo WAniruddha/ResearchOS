@@ -8,9 +8,9 @@ afterEach(cleanup);
 
 it('shows the main-process denial in Library and gives a different result if the check is unavailable', async () => {
   const api: DesktopAPI = {
-    getInfo: async () => ({ ok: false, code: 'DENIED' }),
+    getInfo: async () => ({ ok: false, code: 'DENIED', message: 'Operation unavailable.' }),
     requestSample: vi.fn<DesktopAPI['requestSample']>()
-      .mockResolvedValueOnce({ ok: false, code: 'RESTRICTED' })
+      .mockResolvedValueOnce({ ok: false, code: 'RESTRICTED', message: 'Restricted sample blocked. Nothing was imported.' })
       .mockRejectedValueOnce(new Error('synthetic disconnect')),
     inspectSample: vi.fn(),
   };

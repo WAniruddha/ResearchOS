@@ -14,12 +14,33 @@ function protectedPath(path: string): string {
   }
 }
 
+// Native launches and their supervisors choose the account's local temp location.
+// An ambient TEMP value (including a Windows short-name alias) is never a profile input.
+export function systemTempDirectory() {
+  return process.platform === 'win32' ? join(homedir(), 'AppData', 'Local', 'Temp') : '/tmp';
+}
+
+export function createDesktopProfile(reviewParent: string | undefined, protectedRoots: readonly string[]) {
+  if (reviewParent !== undefined) {
+    const parentName = relative(systemTempDirectory(), reviewParent);
+    if (!isAbsolute(reviewParent) || !/^researchos-r02-[A-Za-z0-9]{6}$/.test(parentName)
+      || resolve(reviewParent) !== reviewParent) throw new Error('Invalid review parent.');
+    if (process.getuid) {
+      const parent = lstatSync(reviewParent, { throwIfNoEntry: false });
+      if (!parent?.isDirectory() || parent.uid !== process.getuid() || (parent.mode & 0o077) !== 0) {
+        throw new Error('Invalid review parent.');
+      }
+    }
+  }
+  return createSyntheticProfile(reviewParent ?? systemTempDirectory(), protectedRoots);
+}
+
 export function createSyntheticProfile(tempRoot: string, protectedRoots: readonly string[]) {
   const refused = 'Disposable profile requires an external temporary directory.';
-  if (protectedRoots.some(root => contains(root, resolve(tempRoot)))) throw new Error(refused);
-  const systemTemp = process.platform === 'win32'
-    ? join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'Temp') : '/tmp';
-  if (process.platform !== 'win32' && !contains(systemTemp, resolve(tempRoot))) throw new Error(refused);
+  const systemTemp = systemTempDirectory();
+  if (!isAbsolute(tempRoot) || !contains(systemTemp, resolve(tempRoot))
+    || tempRoot.split(/[\\/]/).some(part => part === '..' || part === '.')
+    || protectedRoots.some(root => contains(root, resolve(tempRoot)))) throw new Error(refused);
   const base = checkedDirectory(tempRoot);
   if (!contains(checkedDirectory(systemTemp), base) || protectedRoots.some(root => contains(protectedPath(root), base))) {
     throw new Error(refused);

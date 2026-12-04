@@ -10,5 +10,20 @@ $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
 $installed = Join-Path $env:LOCALAPPDATA "ResearchOS/app-$version/ResearchOS.exe"
 if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Installed executable is missing.' }
 $env:R01_INSTALLED_SMOKE = '1'
-npm run test:package
-exit $LASTEXITCODE
+$rule = 'ResearchOS-Offline-' + [guid]::NewGuid().ToString('N')
+New-NetFirewallRule -Name $rule -DisplayName $rule -Program $installed -Direction Outbound -Action Block -Profile Any | Out-Null
+try {
+  $active = @(Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' -or $_.IPv6Connectivity -ne 'Disconnected' })
+  if ($active.Count -eq 0) { throw 'Cannot verify the active Windows network profile.' }
+  foreach ($connection in $active) {
+    $category = $connection.NetworkCategory.ToString().Replace('DomainAuthenticated', 'Domain')
+    if ((Get-NetFirewallProfile -PolicyStore ActiveStore -Name $category).Enabled -ne 'True') { throw 'The active Windows firewall is disabled.' }
+  }
+  $effective = Get-NetFirewallRule -PolicyStore ActiveStore -Name $rule
+  if ($effective.Enabled -ne 'True' -or $effective.Action -ne 'Block') { throw 'The outbound block was not applied.' }
+  npm run test:package
+  if ($LASTEXITCODE -ne 0) { throw 'Installed offline package checks failed.' }
+  Write-Output 'Installed executable passed under its outbound Windows Firewall block.'
+} finally {
+  Remove-NetFirewallRule -Name $rule
+}

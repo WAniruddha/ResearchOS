@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { join } from 'node:path';
-import { denied, type GrantReply, type InspectionReply, type SampleName } from '../contracts/desktop';
+import { denied, restricted, type GrantReply, type InspectionReply, type SampleName } from '../contracts/desktop';
 import { checkedDirectory } from './profile';
 
-const publicFilename = 'public.txt';
+const fixtures = {
+  public: { classification: 'PUBLIC', identifier: 'public.txt' },
+  restricted: { classification: 'RESTRICTED', identifier: 'SYNTHETIC-RESTRICTED-101' },
+} as const;
 const maxBytes = 65_536;
 const lifetimeMs = 30_000;
 
 export function seedPublicSample(directory: string) {
-  writeFileSync(join(checkedDirectory(directory), publicFilename), 'Quartz reference sample.\n', { flag: 'wx', mode: 0o600 });
+  writeFileSync(join(checkedDirectory(directory), fixtures.public.identifier), 'Quartz reference sample.\n', { flag: 'wx', mode: 0o600 });
 }
 
 function eligible(file: BigIntStats) {
@@ -30,10 +33,11 @@ export class SampleAccess {
 
   request(name: SampleName): GrantReply {
     this.revoke();
-    if (name === 'restricted') return { ok: false, code: 'RESTRICTED' };
-    if (name !== 'public') return denied;
+    const fixture = fixtures[name];
+    if (!fixture) return denied;
+    if (fixture.classification === 'RESTRICTED') return restricted;
     try {
-      const file = lstatSync(join(checkedDirectory(this.directory), publicFilename), { bigint: true });
+      const file = lstatSync(join(checkedDirectory(this.directory), fixture.identifier), { bigint: true });
       if (!eligible(file)) return denied;
       const id = randomUUID();
       this.grant = { id, expires: this.now() + lifetimeMs, file };
@@ -47,7 +51,7 @@ export class SampleAccess {
     this.revoke();
     if (this.now() >= grant.expires) return denied;
     try {
-      const path = join(checkedDirectory(this.directory), publicFilename);
+      const path = join(checkedDirectory(this.directory), fixtures.public.identifier);
       const entry = lstatSync(path, { bigint: true });
       if (!eligible(entry) || !sameFile(grant.file, entry)) return denied;
       const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));

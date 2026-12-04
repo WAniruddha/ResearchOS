@@ -1,14 +1,13 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSchema, infoChannel, inspectSampleChannel, requestSampleChannel } from '../contracts/desktop';
 import { syntheticProfile } from '../domain/workspace';
 import { runFtsProbe } from '../infra/sqlite/probe';
 import { bundledAsset, desktopRequest, entryURL } from './policy';
 import { maintenanceAction, updateShortcut } from './maintenance';
-import { createSyntheticProfile } from './profile';
+import { createDesktopProfile } from './profile';
 import { SampleAccess, seedPublicSample } from './samples';
 
 const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -31,11 +30,15 @@ function restrictSession(target: Session, servesDesktop: boolean) {
 async function start() {
   const protectedRoots = [join(app.getPath('appData'), app.getName()), app.getAppPath()];
   if (process.platform === 'win32' && process.env.LOCALAPPDATA) protectedRoots.push(join(process.env.LOCALAPPDATA, 'ResearchOS'));
-  const profile = createSyntheticProfile(tmpdir(), protectedRoots);
-  app.once('quit', () => {
+  const reviewParent = process.env.RESEARCHOS_REVIEW_PARENT;
+  const profile = createDesktopProfile(reviewParent, protectedRoots);
+  // A supervisor owns the entire temp tree until Chromium has released its files.
+  if (reviewParent === undefined) app.once('quit', () => {
     try { profile.remove(); } catch { console.error('R01_PROFILE_CLEANUP_FAILED'); }
   });
   app.setPath('userData', profile.directory);
+  app.setPath('temp', profile.directory);
+  process.env.TEMP = process.env.TMP = process.env.TMPDIR = profile.directory;
   app.setPath('sessionData', profile.session);
   app.setPath('crashDumps', profile.crashes);
   app.setAppLogsPath(profile.logs);

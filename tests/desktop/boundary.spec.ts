@@ -21,8 +21,6 @@ test('@security @sanity @e2e @package-boundary checks both sample outcomes witho
     await restrictedSample.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('Restricted sample blocked. Nothing was imported.')).toBeVisible();
-    const refusal = await page.evaluate(value => window.researchOS!.inspectSample(value), marker);
-    expect(refusal).toEqual({ ok: false, code: 'DENIED' });
     await page.getByRole('button', { name: 'Sensitive, locked' }).click();
     await expect(page.locator('main button')).toHaveText('Return to Home');
     await expect(page.locator('main input, main textarea')).toHaveCount(0);
@@ -35,15 +33,17 @@ test('@security @sanity @e2e @package-boundary checks both sample outcomes witho
       expect(db.prepare('SELECT count(*) FROM passages').pluck().get()).toBe(3);
       expect(db.prepare('SELECT count(*) FROM passages WHERE passages MATCH ?').pluck().get('"' + marker + '"')).toBe(0);
     } finally { db.close(); }
-    // Inspect the synthetic SQLite file and any cache/log files produced by this session.
-    const files = readdirSync(directory, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile());
-    expect(files.length).toBeGreaterThan(1);
-    for (const file of files) {
-      const data = readFileSync(join(file.parentPath, file.name));
-      expect(data.includes(marker) || data.includes(Buffer.from(marker, 'utf16le')) || file.name.includes(marker)).toBe(false);
-    }
     expect(errors).toEqual([]);
-  } finally { await close(); }
+  } finally { await close(directory => {
+    // Chromium has flushed and released the files. The supervisor still owns the tree.
+    const files = readdirSync(directory, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile());
+    expect(files.map(file => file.name)).toEqual(expect.arrayContaining(['fixture.sqlite', 'public.txt']));
+    for (const file of files) {
+      const path = join(file.parentPath, file.name);
+      const data = readFileSync(path);
+      expect(data.includes(marker) || data.includes(Buffer.from(marker, 'utf16le')) || path.includes(marker)).toBe(false);
+    }
+  }); }
   expect(diagnostics).not.toContain(marker);
 });
 
@@ -63,7 +63,8 @@ test('@security another sandboxed window receives a denial from the same named p
         );
       } finally { second.destroy(); }
     });
-    expect(responses).toEqual([{ ok: false, code: 'DENIED' }, { ok: false, code: 'DENIED' }]);
+    const refusal = { ok: false, code: 'DENIED', message: 'Operation unavailable.' };
+    expect(responses).toEqual([refusal, refusal]);
   } finally { await close(); }
 });
 

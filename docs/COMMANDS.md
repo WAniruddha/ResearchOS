@@ -4,7 +4,9 @@
 
 ResearchOS 0.1.1 identifies itself as **R02 synthetic**. Every launch uses a new disposable profile. The two Library checks exercise a built-in public file and a fixed restricted classification. The file and its paths stay in the main process. The locked Sensitive page accepts no records.
 
-`npm run check` runs the IPC, path, grant-expiry, replay, restricted-marker and navigation checks, including 1,000 invalid calls in an in-memory contract harness. `npm run test:package` runs the two-launch smoke and the sample checks against the unpacked or installed executable. The hosted Windows workflow additionally tests directory permissions with a temporary second account. See the [R02 owner checklist](../evidence/R02-2026-12-04-attempt-1.md#windows-owner-check) for the offline review.
+`npm run check` runs the IPC, path, grant-expiry, replay, restricted-marker and navigation checks, including 1,000 invalid calls in an in-memory contract harness. `npm run test:package` runs the two-launch smoke and the sample checks against the unpacked or installed executable. The hosted Windows workflow tests directory permissions with a temporary second account and runs the installed executable under an outbound firewall block. See the [R02 owner checklist](../evidence/R02-2026-12-04-attempt-1.md#windows-owner-check) for the offline review.
+
+The app allocates its profile under the local account’s standard temporary directory. The launcher supplies a validated private parent to its child process and removes the whole tree after Chromium exits. A directly launched installed app handles its own cleanup. Startup refuses an unrecognised review parent, a linked directory or an unavailable standard temp location.
 
 ## Foundation toolchain
 

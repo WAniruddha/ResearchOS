@@ -5,7 +5,7 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 |---|---|---|---|---|---|---|---|
 | R01 | feat/R01-desktop-foundation | 8fab077f6f1410bf5b0d529ca6376c048906df49 | 358450ea01dc59833ac5a173f873237b00b8ee7d | Windows installer and Linux desktop regression passed | Verified on Linux · owner tested installed Windows app | OWNER_APPROVED · 2026-12-02 | [facf2426e1](https://github.com/WAniruddha/ResearchOS/commit/facf2426e1249a57b8930ae73965d7c4eb72416d) · MAIN_VERIFIED |
 | R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Owner tested Linux · native Windows runner | OWNER_APPROVED · Linux | ab3f9a05370c8e841dc9140fbd1895737d9b87ff · MAIN_VERIFIED |
-| R03 | feat/R03-local-storage | ab3f9a05370c8e841dc9140fbd1895737d9b87ff | 724b42747839f7c82393d00d719db6696e8089d5 | Final Linux smoke, sanity and package passed · native Windows installer passed | Owner reviewed Linux | OWNER_APPROVED · 2026-12-04 | — |
+| R03 | feat/R03-local-storage | ab3f9a05370c8e841dc9140fbd1895737d9b87ff | 724b42747839f7c82393d00d719db6696e8089d5 | Final Linux smoke, sanity and package passed · native Windows installer passed | Owner reviewed Linux | OWNER_APPROVED · 2026-12-04 | [b11ae8fbca](https://github.com/WAniruddha/ResearchOS/pull/5) · MAIN_VERIFIED |
 | R04 | feat/R04-workspace-editor | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R05 | feat/R05-pdf-library | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R06 | feat/R06-source-annotations | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
@@ -51,3 +51,5 @@ Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templ
 - 2026-12-04 · Final R03 owner candidate `724b427478` removes trailing blank lines. It repeated the Linux suite and opened the actual desktop from the final code. The owner approval is pending. [Final verification and Windows job](../../evidence/R03-2026-12-04-attempt-1.md#owner-handoff-build)
 
 - 2026-12-04 · The owner confirmed R03 worked on Linux and authorised the commit and merge. The final smoke, sanity and packaged checks passed at `724b427478`. [Acceptance evidence](../../evidence/R03-2026-12-04-attempt-1.md#owner-acceptance-and-final-checks)
+
+- 2026-12-04 · R03 merged in [PR #5](https://github.com/WAniruddha/ResearchOS/pull/5) and reached MAIN_VERIFIED at `b11ae8fbca00d339c299e444e7c15f66bdf36f0c`. [Linux and Windows post-merge evidence](../../evidence/R03-2026-12-04-attempt-1.md#merge-and-main-verification)

@@ -1,6 +1,6 @@
 # Current development status
 
-**The owner approved R03 for merge** after reviewing the Linux desktop at `724b427478`. The final smoke, sanity and packaged tests passed on that build. [Acceptance evidence](evidence/R03-2026-12-04-attempt-1.md#owner-acceptance-and-final-checks) · [Tested Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47302711766/artifacts/15825279176)
+**R03 is merged and verified on `main` at `b11ae8fbca`.** The owner approved the Linux desktop at `724b427478`. The merged Linux and native Windows builds passed the smoke, sanity and recovery checks. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/5) · [Post-merge evidence](evidence/R03-2026-12-04-attempt-1.md#merge-and-main-verification)
 
 **R02 is merged and verified on `main` at `ab3f9a0537`.** The owner tested the Linux UI. Native Windows runners verified the installed app offline, its Start menu shortcut, keyboard navigation and account access. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/4) · [Post-merge checks](evidence/R02-2026-12-04-attempt-1.md#r02-merge-and-main-verification)
 
@@ -14,4 +14,4 @@
 - The Windows runner built the installer, installed it in a fresh account and launched the installed app twice. [Windows checks and installer evidence](evidence/R01-2026-12-02-attempt-2.md)
 - Linux screenshots, the original timing measurements and demo instructions are in the [Linux evidence](evidence/R01-2026-12-02-attempt-1.md). Build and test commands are in [desktop commands](docs/COMMANDS.md).
 
-R04 is the workspace editor and search ticket. It follows owner acceptance and a verified merge of R03. [Feature ledger](docs/plan/feature-ledger.md)
+R04, the workspace editor and search, is ready to start. [Feature ledger](docs/plan/feature-ledger.md)

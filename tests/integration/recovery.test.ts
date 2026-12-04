@@ -151,3 +151,29 @@ it('rejects a checksum-matching database with a page hierarchy that has no root'
     expect(await ok(service, { method: 'listTree', args: [] })).toEqual(before);
   });
 }, 30000);
+
+it('keeps backups reachable when a schema-readable page or its current history is invalid', async () => {
+  await withWorkspace(async (service, root) => {
+    const id = randomUUID();
+    await ok(service, { method: 'createPage', args: [{ profile: 'primary', id, title: 'Good title', parent: null }] });
+    const { backups } = await ok(service, { method: 'createBackup', args: ['primary'] });
+    await service.close();
+    const file = join(root, 'profiles', 'primary', 'workspace.sqlite');
+    const damaged = new Database(file);
+    try { damaged.prepare('UPDATE revisions SET snapshot_json=? WHERE page_id=?').run('{}', id); }
+    finally { damaged.close(); }
+    const inconsistent = await WorkspaceService.open(root);
+    try {
+      expect((await inconsistent.handle(true, entryURL, 'createBackup', ['primary'])).ok).toBe(false);
+    } finally { await inconsistent.close(); }
+    const active = new Database(file);
+    try { active.prepare('UPDATE pages SET title=? WHERE id=?').run(String.fromCharCode(7) + 'invalid', id); }
+    finally { active.close(); }
+    const recovery = await WorkspaceService.open(root);
+    try {
+      expect(await ok(recovery, { method: 'listTree', args: [] })).toMatchObject({ needsRecovery: true, backups });
+      const copy = await ok(recovery, { method: 'restoreBackup', args: ['primary', backups[0]!.id] });
+      expect(copy).toMatchObject({ needsRecovery: false, pages: [{ id, title: 'Good title' }] });
+    } finally { await recovery.close(); }
+  });
+}, 30000);

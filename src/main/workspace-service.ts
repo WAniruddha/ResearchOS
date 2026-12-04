@@ -103,8 +103,14 @@ export class WorkspaceService {
     return new PageStore(file, true);
   }
   private state(changed: string | null = null): WorkspaceState {
+    let pages: WorkspaceState['pages'] = [];
+    try { pages = this.pages?.list() ?? []; }
+    catch {
+      this.pages?.close();
+      this.pages = undefined;
+    }
     return {
-      profile: this.active, needsRecovery: !this.pages, changed, pages: this.pages?.list() ?? [],
+      profile: this.active, needsRecovery: !this.pages, changed, pages,
       profiles: this.catalog.prepare('SELECT id FROM profiles ORDER BY rowid').pluck().all() as string[],
       backups: this.catalog.prepare('SELECT id,created,pages FROM backups ORDER BY rowid').all() as WorkspaceState['backups']
     };

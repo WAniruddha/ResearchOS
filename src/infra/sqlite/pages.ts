@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { lstatSync, type BigIntStats } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { pageTitle, uuid, type Page } from '../../contracts/pages';
+import { pageSchema, pageTitle, uuid, type Page } from '../../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../../domain/pages';
 import { inspectVersion, migrate } from './migrations';
 
@@ -25,8 +25,20 @@ export class PageStore {
   }
   close() { this.db.close(); }
   list(): Page[] {
-    return this.db.prepare(`SELECT id,title,parent_id AS parent,revision,sort_key AS sortKey
-      FROM pages WHERE archived_at IS NULL ORDER BY parent_id,sort_key,id`).all() as Page[];
+    const rows = this.db.prepare(`SELECT id,title,parent_id AS parent,revision,sort_key AS sortKey
+      FROM pages WHERE archived_at IS NULL ORDER BY parent_id,sort_key,id LIMIT ?`).all(storageLimits.pages + 1);
+    if (rows.length > storageLimits.pages) throw new WorkspaceFault('CORRUPT');
+    const pages = rows.map(row => pageSchema.parse(row));
+    const children = new Map<string | null, string[]>();
+    for (const page of pages) {
+      const group = children.get(page.parent) ?? [];
+      group.push(page.id);
+      children.set(page.parent, group);
+    }
+    const reachable = [...children.get(null) ?? []];
+    for (let i = 0; i < reachable.length; i++) reachable.push(...children.get(reachable[i]!) ?? []);
+    if (reachable.length !== pages.length) throw new WorkspaceFault('CORRUPT');
+    return pages;
   }
   private checkParent(parent: string | null) {
     if (parent !== null && (!uuid.safeParse(parent).success ||

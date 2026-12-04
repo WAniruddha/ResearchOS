@@ -55,7 +55,10 @@ function databaseFacts(bytes: Buffer) {
     if (reachable !== pages) throw new WorkspaceFault('CORRUPT');
     if (schema >= 2 && db.prepare(`SELECT 1 FROM pages p LEFT JOIN pages parent ON parent.id=p.parent_id
       WHERE (p.archived_at IS NULL AND parent.archived_at IS NOT NULL)
-      OR p.revision IS NOT (SELECT max(revision) FROM revisions WHERE page_id=p.id) LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
+      OR p.revision IS NOT (SELECT max(revision) FROM revisions WHERE page_id=p.id)
+      OR (SELECT r.snapshot_json FROM revisions r WHERE r.page_id=p.id AND r.revision=p.revision)
+        IS NOT json_object('title',p.title,'parent',p.parent_id,'sortKey',p.sort_key,'archived',p.archived_at)
+      LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     return { schema, pages, revisions };
   } finally { db.close(); }
 }

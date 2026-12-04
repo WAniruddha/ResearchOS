@@ -96,6 +96,12 @@ test('@e2e continues numbered and task lists, preserves the original ID on a lea
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('/');
     await expect(page.getByRole('dialog', { name: 'Insert block' })).toBeVisible();
     await page.keyboard.press('Escape'); await expect(body).toBeFocused();
+    await page.keyboard.type('/');
+    await page.getByRole('option', { name: 'Checklist' }).click();
+    await page.keyboard.type('Task one'); await page.keyboard.press('Enter'); await page.keyboard.type('Task two');
+    await expect(body.locator('.task-line').filter({hasText:'Task one'}).getByRole('checkbox')).not.toBeChecked();
+    await expect(body.locator('.task-line').filter({hasText:'Task two'}).getByRole('checkbox')).not.toBeChecked();
+    await expect(page.getByLabel('Save state')).toHaveText('Saved');
   } finally { await close(); }
 });
 

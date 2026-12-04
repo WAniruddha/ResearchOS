@@ -117,3 +117,30 @@ test('@e2e a pending workspace operation freezes the outgoing editor before acce
     await expect.poll(() => body.evaluate(el => Boolean(el.closest('[inert]')))).toBe(false);
   } finally { await close(); }
 });
+
+test('@sanity all editor controls stay frozen while recovery copies the retained draft', async () => {
+  const {app,page,close}=await launch(undefined,{review:true});
+  try {
+    const body=page.getByRole('textbox',{name:'Page body'});
+    await page.getByText('Review tools',{exact:true}).click();
+    await page.getByRole('button',{name:'Simulate next write failure'}).click();
+    await body.locator('p').first().click(); await page.keyboard.type(' retained');
+    await expect(page.getByRole('alert')).toContainText('Save failed');
+    await app.evaluate(({ipcMain})=>{
+      ipcMain.removeHandler('researchos:editor:copy');
+      ipcMain.handle('researchos:editor:copy',()=>new Promise(resolve=>{
+        ipcMain.once('r04-release-copy',()=>resolve({ok:false,code:'BUSY',message:'Recovery is in progress. Try again when it finishes.'}));
+      }));
+    });
+    await page.getByRole('button',{name:'Save as new page'}).click();
+    const panel=page.locator('section.document');
+    const task=panel.locator('button[role=checkbox]');
+    await expect.poll(()=>task.evaluate(el=>Boolean(el.closest('[inert]')))).toBe(true);
+    await expect.poll(()=>panel.locator('button').filter({hasText:/^Undo$/}).evaluate(el=>Boolean(el.closest('[inert]')))).toBe(true);
+    await app.evaluate(({ipcMain})=>{ipcMain.emit('r04-release-copy');});
+    await expect(page.getByText('Recovery is in progress. Try again when it finishes.')).toBeVisible();
+    await page.getByRole('button',{name:'Retry save'}).click();
+    await expect(page.getByLabel('Save state')).toHaveText('Saved');
+    await expect(body).toContainText('retained');
+  } finally {await close();}
+});

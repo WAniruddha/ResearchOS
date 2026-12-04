@@ -39,8 +39,7 @@ function SampleReview({ api }: { api: DesktopAPI | undefined }) {
   </div>;
 }
 
-function BuildStatus({ api, onReview }: { api: DesktopAPI | undefined; onReview: (id: string) => void }) {
-  const review = useRef(onReview);
+function BuildStatus({ api }: { api: DesktopAPI | undefined }) {
   const [info, setInfo] = useState<DesktopInfo | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -48,10 +47,7 @@ function BuildStatus({ api, onReview }: { api: DesktopAPI | undefined; onReview:
     async function load() {
       try {
         const reply = await api?.getInfo();
-        if (active) {
-          setInfo(reply?.ok ? reply.data : 'failed');
-          if (reply?.ok && reply.data.reviewPage) review.current(reply.data.reviewPage);
-        }
+        if (active) setInfo(reply?.ok ? reply.data : 'failed');
       } catch {
         if (active) setInfo('failed');
       }
@@ -150,7 +146,7 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
         </section>}
       </main>
       {palette && route !== 'Sensitive' && api && <SearchPalette api={api} close={closeSearch} open={id => { setPalette(false); openPage(id); }} />}
-      <footer><BuildStatus api={api} onReview={openPage} /></footer>
+      <footer><BuildStatus api={api} /></footer>
     </div>
   </div>;
 }

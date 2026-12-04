@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { launch } from './launch';
+import { launch, launchNotebook } from './launch';
 
 test('@security @sanity @e2e @package-boundary checks both sample outcomes without storing the restricted marker', async () => {
   const { app, page, errors, close } = await launch();
@@ -123,7 +123,7 @@ test('@security editor IPC accepts normal text through its bounded contracts and
 });
 
 test('@security a search queued beside a delayed save cannot open on the locked route',async()=>{
-  const {app,page,close}=await launch(undefined,{review:true});
+  const {app,page,close}=await launchNotebook();
   try {
     await app.evaluate(({ipcMain})=>{
       ipcMain.removeHandler('researchos:editor:save');

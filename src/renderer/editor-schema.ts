@@ -125,7 +125,8 @@ const equation = Node.create({
   addNodeView: () => ({ node }) => {
     const dom = document.createElement('div');
     dom.className = 'equation';
-    const contentDOM = document.createElement('code');
+    const contentDOM = document.createElement('div');
+    contentDOM.className = 'equation-source';
     const preview = document.createElement('div');
     preview.contentEditable = 'false'; preview.setAttribute('aria-label', 'Equation preview');
     dom.append(contentDOM, preview);
@@ -135,13 +136,19 @@ const equation = Node.create({
       const value = next.textContent;
       try {
         if (value.length > 2048) throw new Error();
-        if (value) katex.render(value, preview, { output: 'mathml', trust: false, strict: 'error', throwOnError: true, maxExpand: 100, maxSize: 8 });
-        else preview.textContent = 'Type a LaTeX equation';
+        if (value) {
+          katex.render(value, preview, { output: 'mathml', trust: false, strict: 'error', throwOnError: true, maxExpand: 100, maxSize: 8 });
+          // Chromium maps a lone identifier to a mathematical Unicode glyph that minimal system fonts can lack.
+          for (const identifier of preview.querySelectorAll('mi:not([mathvariant])')) {
+            if (Array.from(identifier.textContent ?? '').length === 1) identifier.classList.add('equation-variable');
+          }
+        } else preview.textContent = 'Type a LaTeX equation';
       } catch { preview.textContent = 'Check the equation syntax'; }
       return true;
     };
     update(node);
-    return { dom, contentDOM, update, ignoreMutation: m => m.type !== 'selection' && !contentDOM.contains(m.target) };
+    return { dom, contentDOM, update, ignoreMutation: m => m.type !== 'selection' &&
+      (preview.contains(m.target) || (m.target === dom && m.type === 'attributes')) };
   },
 });
 function formatMark(name: 'bold' | 'italic', tag: string) {

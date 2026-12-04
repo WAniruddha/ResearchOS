@@ -21,6 +21,7 @@ for (const scale of [1, 1.25, 1.5]) {
         const result = await api.editor!.save({
 profile: 'primary', id, revision: 1, blocks: [
             { id: crypto.randomUUID(), kind: 'table', rows: [['Angle', 'Reading'], ['30°', '0.875']] },
+            { id: crypto.randomUUID(), kind: 'equation', runs: [{ text: 'x^2' }] },
             ...Array.from({ length: 48 }, (_, i) => ({
 id: crypto.randomUUID(), kind: 'paragraph' as const,
               runs: [{ text: 'Synthetic observation ' + (i + 1) + ' · ' + 'quartz '.repeat(12) }]
@@ -53,6 +54,9 @@ id: crypto.randomUUID(), kind: 'paragraph' as const,
         expect(metrics.scroll).toBeLessThanOrEqual(metrics.width + 1);
         const name = 'editor-' + theme + '-' + scale * 100 + '.png';
         await page.screenshot({ path: join(dir, name), animations: 'disabled', caret: 'hide' });
+        const equation = editor.locator('.equation');
+        await expect(equation.locator('msup')).toHaveText('x2');
+        await equation.screenshot({ path: join(dir, 'equation-' + theme + '-' + scale * 100 + '.png'), caret: 'hide' });
         console.log('R04_VISUAL ' + JSON.stringify({ theme, scale, dims, ...metrics }));
       }
       await page.keyboard.press('Control+k'); await page.keyboard.press('Escape');

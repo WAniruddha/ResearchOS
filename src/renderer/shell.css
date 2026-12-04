@@ -127,6 +127,8 @@ button:disabled { cursor: default; opacity: .6; }
 .ProseMirror h1, .ProseMirror h2, .ProseMirror h3 { font-family: Georgia, serif; font-weight: 500; }
 .ProseMirror blockquote { border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
 .ProseMirror pre, .equation, .editor-error { background: var(--sidebar); border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; }
+.equation-source { min-height: 1.5em; font-family: "Cascadia Mono", Consolas, monospace; }
+.equation-variable { text-transform: none; font-family: serif; font-style: italic; }
 .ProseMirror table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 .ProseMirror td { border: 1px solid var(--line); padding: 4px 8px; overflow-wrap: anywhere; }
 .task-line { display: flex; gap: 6px; align-items: baseline; }

@@ -48,12 +48,24 @@ export async function launch(shared?: ReturnType<typeof createSyntheticProfile>,
     const errors: string[] = [];
     page.on('pageerror', () => errors.push('uncaught renderer error'));
     page.on('crash', () => errors.push('renderer crash'));
-    await expect(page.getByRole('heading', { name: options.review ? 'Pages' : 'Home', exact: true, level: 1 })).toBeVisible();
     await expect(page.getByText(syntheticProfile, { exact: true })).toBeVisible();
     await expect(page.getByLabel('Build ' + expectedInfo.revision, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', exact: true, level: 1 })).toBeVisible();
     return { app, page, errors, close };
   } catch (error) {
     try { await app.close(); } finally { dispose(); }
+    throw error;
+  }
+}
+
+export async function launchNotebook(shared?: ReturnType<typeof createSyntheticProfile>) {
+  const desktop = await launch(shared, { review: true });
+  try {
+    await desktop.page.getByRole('navigation').getByRole('button', { name: 'Pages', exact: true }).click();
+    await desktop.page.getByRole('region', { name: 'Page list' }).getByRole('button', { name: 'Field notebook', exact: true }).click();
+    return desktop;
+  } catch (error) {
+    await desktop.close();
     throw error;
   }
 }

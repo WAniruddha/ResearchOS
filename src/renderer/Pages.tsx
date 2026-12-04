@@ -135,6 +135,7 @@ export function Pages({ api, editor, flush, requested }: {
   const pages = treeOrder(state.pages);
   const createParent = state.pages.some(p => p.id === newParent) ? newParent : '';
   const page = state.pages.find(p => p.id === selected);
+  const titleChanged = draft.trim().length > 0 && draft.trim() !== page?.title;
   const target = editBase.current;
   const byId = new Map(pages.map(p => [p.id,p]));
   const hidden = new Set<string>();
@@ -188,9 +189,9 @@ export function Pages({ api, editor, flush, requested }: {
           <h2>{page.title}</h2>
           {editor && <Suspense fallback={<p role="status">Loading editor…</p>}><DocumentEditor key={profile + page.id + editorEpoch} api={editor} id={page.id} profile={profile} pages={pages}
             flush={flush} recover={id => void recoverEditor(id)} openPage={id => void selectPage(id)} ack={acknowledge} /></Suspense>}
-          <form className="page-form" onSubmit={e => { e.preventDefault(); void save(() => api.renamePage({ ...editBase.current!, title: draft }), 'Title saved.'); }}>
+          <form className="page-form" onSubmit={e => { e.preventDefault(); if (titleChanged) void save(() => api.renamePage({ ...editBase.current!, title: draft }), 'Title saved.'); }}>
             <label>Page title<input value={draft} maxLength={storageLimits.title} onChange={e => setDraft(e.target.value)} /></label>
-            <button className="back" disabled={!draft.trim() || draft.trim() === page.title}>Save title</button>
+            {titleChanged && <button className="back">Save title</button>}
           </form>
           <label>Move under<select value={parent} onChange={e => setParent(e.target.value)}><option value="">Top level</option>
             {pages.filter(p => p.id !== page.id).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>

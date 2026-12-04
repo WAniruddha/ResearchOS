@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { createDesktopProfile } from '../../src/main/profile';
-import { launch } from './launch';
+import { launch, launchNotebook } from './launch';
 
-test('@e2e @sanity @package-storage saves nested blocks, resolves links and finds the body after a native restart', async () => {
+test('@e2e @sanity @package-storage saves nested blocks and a visible equation preview, resolves links and finds the body after a native restart', async () => {
   const profile = createDesktopProfile(undefined, [process.cwd()]);
   try {
     const first = await launch(profile);
@@ -30,7 +30,23 @@ test('@e2e @sanity @package-storage saves nested blocks, resolves links and find
       await page.getByRole('textbox', { name: 'Filter block types' }).fill('Equation');
       await page.keyboard.press('Enter');
       await page.keyboard.type('x^2');
-      await expect(body.locator('math')).toBeVisible();
+      const preview = body.getByLabel('Equation preview');
+      const base = preview.locator('msup > mi');
+      const exponent = preview.locator('msup > mn');
+      await expect(base).toHaveText('x');
+      await expect(exponent).toHaveText('2');
+      // A MathML element can have bounds even when the installed font draws no glyph.
+      const visible = await preview.screenshot({ caret: 'hide' });
+      await base.evaluate(mi => { mi.style.visibility = 'hidden'; });
+      const hidden = await preview.screenshot({ caret: 'hide' });
+      await base.evaluate(mi => { mi.style.removeProperty('visibility'); });
+      expect(visible.equals(hidden), 'the base x must paint pixels').toBe(false);
+      expect((await exponent.boundingBox())!.y).toBeLessThan((await base.boundingBox())!.y);
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+      await expect(preview).toHaveText('Type a LaTeX equation');
+      await page.keyboard.type('x^2');
+      await expect(base).toHaveText('x');
+      await expect(exponent).toHaveText('2');
       await page.getByRole('button', { name: 'Insert block' }).click();
       await page.getByRole('option', { name: 'Checklist' }).click();
       await page.keyboard.type('needlequartz');
@@ -50,13 +66,14 @@ test('@e2e @sanity @package-storage saves nested blocks, resolves links and find
       await next.page.keyboard.press('Enter');
       await expect(next.page.getByRole('checkbox', { name: 'Task status' })).toBeChecked();
       await expect(next.page.getByRole('textbox', { name: 'Page body' }).getByRole('link')).toHaveText('Field atlas');
+      await expect(next.page.getByLabel('Equation preview').locator('annotation')).toHaveText('x^2');
       expect(next.errors).toEqual([]);
     } finally { await next.close(); }
   } finally { profile.remove(); }
 });
 
 test('@e2e formats and reorders stable blocks with keyboard undo, redo and editable table cells', async () => {
-  const { page, errors, close } = await launch(undefined, { review: true });
+  const { page, errors, close } = await launchNotebook();
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
     await body.locator('p').click();
@@ -88,7 +105,7 @@ test('@e2e formats and reorders stable blocks with keyboard undo, redo and edita
 });
 
 test('@e2e continues numbered and task lists, preserves the original ID on a leading split and dismisses slash with Escape', async () => {
-  const { page, close } = await launch(undefined, { review: true });
+  const { page, close } = await launchNotebook();
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
     const original = body.locator('p').first();
@@ -116,7 +133,7 @@ test('@e2e continues numbered and task lists, preserves the original ID on a lea
 });
 
 test('@e2e moving a linked sentence through the editor clipboard keeps its page UUID and fresh block identity', async () => {
-  const { page, close } = await launch(undefined, { review: true });
+  const { page, close } = await launchNotebook();
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
     const p = body.locator('p').first();
@@ -140,7 +157,7 @@ test('@e2e moving a linked sentence through the editor clipboard keeps its page 
 });
 
 test('@e2e keyboard-selected slash choices and pasted missing page links remain editable', async () => {
-  const { page, close } = await launch(undefined, { review: true });
+  const { page, close } = await launchNotebook();
   try {
     const trigger = page.getByRole('button', { name: 'Insert block' });
     await trigger.click(); await page.keyboard.press('Escape'); await expect(trigger).toBeFocused();

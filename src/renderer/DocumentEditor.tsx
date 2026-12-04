@@ -58,7 +58,8 @@ function EditorSession(props: Props & { document: EditorDocument }) {
     let active = true;
     const refresh = () => { if (active) update(n => n + 1); };
     const save = new DraftSave(initial.revision, async (revision, blocks) => {
-      const simulateFailure = failOnce.current; failOnce.current = false;
+      const simulateFailure = failOnce.current;
+      if (simulateFailure) { failOnce.current = false; if (active) setMessage(''); }
       const reply = await api.save({ profile, id, revision, blocks, ...(simulateFailure ? { simulateFailure: true } : {}) });
       if (!reply.ok) return reply;
       if (active) latest.current.ack(id, reply.data.revision);
@@ -124,7 +125,7 @@ function EditorSession(props: Props & { document: EditorDocument }) {
       <button type="button" ref={menuTrigger} onClick={() => { toolbarMenu.current = true; setMenu(true); }}>Insert block</button>
       <button type="button" onClick={() => editor && moveBlock(editor, -1)} aria-label="Move block up">↑</button>
       <button type="button" onClick={() => editor && moveBlock(editor, 1)} aria-label="Move block down">↓</button>
-    </div><output aria-label="Save state">{save?.status ?? 'Saved'}</output></div>
+    </div><span><span>Autosave</span> · <output aria-label="Save state">{save?.status ?? 'Saved'}</output></span></div>
     {menu && <BlockMenu close={closeMenu} select={kind => { setMenu(false); if (editor) insertBlock(editor, kind); }} />}
     {save?.error && <div role="alert" className="editor-error">{save.error === 'STALE'
       ? 'A newer revision exists. Your draft is still open.' : 'Save failed. Your draft is still open. ' + workspaceErrors[save.error]}{' '}
@@ -156,8 +157,9 @@ function EditorSession(props: Props & { document: EditorDocument }) {
     </div>
     {initial.backlinks.length > 0 && <section aria-label="Backlinks" className="backlinks"><h3>Backlinks</h3>
       {initial.backlinks.map(p => <button key={p.id} type="button" onClick={() => props.openPage(p.id)}>{p.title}</button>)}</section>}
-    {initial.review && <details className="review-tools"><summary>Review tools</summary><button type="button" onClick={() => {
-      failOnce.current = true; setMessage('The next edit will fail once. Retry save will write your draft.');
+    {initial.review && <details className="review-tools"><summary>Review tools</summary><button type="button" disabled={save?.status !== 'Saved' || failOnce.current} onClick={() => {
+      failOnce.current = true;
+      setMessage('Click in the page body and type a space followed by “retry proof”. When Autosave shows Error, choose Retry save.');
     }}>Simulate next write failure</button></details>}
     {message && <p role="status">{message}</p>}
   </section>;

@@ -1,21 +1,28 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { launch } from './launch';
+import { launchNotebook } from './launch';
 import { createDesktopProfile } from '../../src/main/profile';
 
-test('@sanity @e2e a failed write holds the native window open, retries the draft and flushes the next edit on close', async () => {
+test('@sanity @e2e autosave feedback explains the next edit, holds a failed write open, retries and flushes on close', async () => {
   const fixture = createDesktopProfile(undefined, [process.cwd()]);
   try {
-    const first = await launch(fixture, { review: true });
+    const first = await launchNotebook(fixture);
     const page = first.page;
     const body = page.getByRole('textbox', { name: 'Page body' });
     await expect(body).toContainText('Quartz observations');
+    await expect(page.getByText('Autosave', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save title' })).toHaveCount(0);
+    const before = await body.textContent();
     await page.getByText('Review tools', { exact: true }).click();
     await page.getByRole('button', { name: 'Simulate next write failure' }).click();
+    const instruction = page.getByText(/type .*retry proof/i);
+    await expect(instruction).toBeVisible();
+    expect(await body.textContent()).toBe(before);
     await body.locator('p').first().click();
     await page.keyboard.press('End'); await page.keyboard.type(' Retry quartz.');
     await expect(page.getByRole('alert')).toContainText('Save failed');
+    await expect(instruction).toHaveCount(0);
     await first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
     await expect(page.getByRole('button', { name: 'Retry save' })).toBeEnabled();
     await page.getByRole('button', { name: 'Retry save' }).click();
@@ -24,7 +31,7 @@ test('@sanity @e2e a failed write holds the native window open, retries the draf
     const expected = await body.textContent();
     expect(expected).toContain('Retry quartz.'); expect(expected).toContain('Flush on close.');
     await first.close();
-    const next = await launch(fixture, { review: true });
+    const next = await launchNotebook(fixture);
     try {
       await expect(next.page.getByRole('textbox', { name: 'Page body' })).toHaveText(expected!);
       expect(next.errors).toEqual([]);
@@ -33,7 +40,7 @@ test('@sanity @e2e a failed write holds the native window open, retries the draf
 });
 
 test('@e2e @sanity broken links and stale saves preserve the draft until the owner resolves the conflict', async () => {
-  const desktop = await launch(undefined, { review: true });
+  const desktop = await launchNotebook();
   const { page } = desktop;
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
@@ -73,7 +80,7 @@ id: page.id, profile: state.data.profile, revision: page.revision,
 });
 
 test('@sanity @e2e an externally archived page can recover its local draft into a new page', async () => {
-  const { page, close } = await launch(undefined, { review: true });
+  const { page, close } = await launchNotebook();
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
     await body.getByRole('link', { name: 'Calibration notes' }).click();
@@ -96,7 +103,7 @@ test('@sanity @e2e an externally archived page can recover its local draft into 
 });
 
 test('@e2e a pending workspace operation freezes the outgoing editor before accepting more input', async () => {
-  const { app, page, close } = await launch(undefined, { review: true });
+  const { app, page, close } = await launchNotebook();
   try {
     const body = page.getByRole('textbox', { name: 'Page body' });
     const original = await body.textContent();
@@ -119,7 +126,7 @@ test('@e2e a pending workspace operation freezes the outgoing editor before acce
 });
 
 test('@sanity all editor controls stay frozen while recovery copies the retained draft', async () => {
-  const {app,page,close}=await launch(undefined,{review:true});
+  const {app,page,close}=await launchNotebook();
   try {
     const body=page.getByRole('textbox',{name:'Page body'});
     await page.getByText('Review tools',{exact:true}).click();

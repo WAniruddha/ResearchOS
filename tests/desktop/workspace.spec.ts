@@ -97,3 +97,14 @@ test('@security content policy denies a connection and the desktop denies popups
     expect(page.url()).toBe('researchos://desktop/');
   } finally { await close(); }
 });
+
+test('@e2e @smoke the seeded shortcut starts on Home and opens its checklist from Pages', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    await expect(page).toHaveTitle('Home · ResearchOS');
+    await page.getByRole('navigation').getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('region', { name: 'Page list' }).getByRole('button', { name: 'Field notebook', exact: true }).click();
+    const task = page.getByRole('textbox', { name: 'Page body' }).locator('.task-line').filter({ hasText: 'Repeat the reference reading' });
+    await expect(task.getByRole('checkbox')).not.toBeChecked();
+  } finally { await close(); }
+});

@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { editorRequests, flushedChannel, flushChannel, type EditorMethod } from '../contracts/editor';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -49,13 +51,15 @@ async function start() {
   seedPublicSample(profile.samples);
   const samples = new SampleAccess(profile.samples);
   const build = buildSchema.parse(JSON.parse(readFileSync(join(__dirname, 'build.json'), 'utf8')));
-  const info = { ...build, profile: syntheticProfile };
+
   const native = runFtsProbe(profile.directory);
   console.log('R01_NATIVE ' + JSON.stringify({ ...native, electron: process.versions.electron, node: process.versions.node }));
 
+  const demo = !!reviewParent && process.env.RESEARCHOS_EDITOR_DEMO === '1';
   const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
-    app.isPackaged ? 'installed' : app.getAppPath()));
-  app.once('before-quit', event => {
+    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r04-demo' : '')), demo);
+  const info = { ...build, profile: syntheticProfile, ...(demo ? { reviewPage: storage.reviewPage() } : {}) };
+  app.once('will-quit', event => {
     event.preventDefault();
     void storage.close().finally(() => app.quit());
   });
@@ -108,6 +112,36 @@ async function start() {
         frame?.url, method, args);
     });
   }
+  for (const method of Object.keys(editorRequests) as EditorMethod[]) {
+    ipcMain.handle('researchos:editor:' + method, (event, ...args: unknown[]) => {
+      const frame = event.senderFrame;
+      return storage.handleEditor(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
+        frame?.url, method, args);
+    });
+  }
+  let mayClose = false;
+  let pendingClose: string | undefined;
+  let timeout: ReturnType<typeof setTimeout>;
+  function cancelClose() {
+    pendingClose = undefined;
+    if (!win.isDestroyed()) win.setEnabled(true);
+  }
+  win.on('close', event => {
+    if (mayClose || contents.isDestroyed() || contents.isCrashed()) return;
+    event.preventDefault();
+    if (pendingClose) return;
+    pendingClose = randomUUID();
+    win.setEnabled(false);
+    contents.send(flushChannel, pendingClose);
+    timeout = setTimeout(cancelClose, 8000);
+  });
+  ipcMain.on(flushedChannel, (event, token: unknown, saved: unknown) => {
+    if (!pendingClose || token !== pendingClose || event.sender !== contents || event.senderFrame !== contents.mainFrame ||
+      event.senderFrame?.url !== entryURL || typeof saved !== 'boolean') return;
+    clearTimeout(timeout);
+    cancelClose();
+    if (saved) { mayClose = true; win.close(); }
+  });
   await win.loadURL(entryURL);
   win.show();
   console.log('R01_WINDOW_READY ' + JSON.stringify({ ...info, pid: process.pid }));

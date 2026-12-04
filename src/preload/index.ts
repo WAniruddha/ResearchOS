@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { failure, workspaceReply, workspaceRequestSchema, type WorkspaceAPI, type WorkspaceMethod } from '../contracts/pages';
+import { editorReplies, editorRequests, flushChannel, flushedChannel, type EditorAPI, type EditorMethod } from '../contracts/editor';
 import type { z } from 'zod';
 import {
   denied, grantSchema, infoChannel, inspectSampleChannel, inspectionSchema,
@@ -22,6 +23,17 @@ async function invokeWorkspace(method: WorkspaceMethod, args: unknown[]) {
     return parsed.success ? parsed.data : failure('UNAVAILABLE');
   } catch { return failure('UNAVAILABLE'); }
 }
+function editorCall<K extends EditorMethod>(method: K): EditorAPI[K] {
+  const call = async (...args: unknown[]) => {
+    if (args.length !== 1 || !editorRequests[method].safeParse(args[0]).success) return failure('DENIED');
+    try {
+      const parsed = editorReplies[method].safeParse(await ipcRenderer.invoke('researchos:editor:' + method, args[0]));
+      return parsed.success ? parsed.data : failure('UNAVAILABLE');
+    } catch { return failure('UNAVAILABLE'); }
+  };
+  return call as EditorAPI[K];
+}
+let beforeClose = async () => true;
 const workspace: WorkspaceAPI = {
   listTree: (...args) => invokeWorkspace('listTree',args), createPage: (...args) => invokeWorkspace('createPage',args),
   renamePage: (...args) => invokeWorkspace('renamePage',args), movePage: (...args) => invokeWorkspace('movePage',args),
@@ -33,7 +45,20 @@ const desktop: DesktopAPI = {
   requestSample: (...args) => invoke(requestSampleChannel, args, grantSchema),
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
+  editor: { preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  onCloseRequest: callback => {
+    beforeClose = callback;
+    return () => { if (beforeClose === callback) beforeClose = async () => true; };
+  },
 };
 if (process.isMainFrame && process.sandboxed && process.contextIsolated) {
+  ipcRenderer.on(flushChannel, (_event, token: unknown) => {
+    if (typeof token === 'string' && token.length === 36) {
+      void Promise.resolve().then(() => beforeClose()).then(
+        ok => ipcRenderer.send(flushedChannel, token, ok === true),
+        () => ipcRenderer.send(flushedChannel, token, false),
+      );
+    }
+  });
   contextBridge.exposeInMainWorld('researchOS', desktop);
 }

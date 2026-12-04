@@ -1,3 +1,5 @@
+import { DocumentEditor, type Flush } from './DocumentEditor';
+import type { EditorAPI } from '../contracts/editor';
 import { useEffect, useRef, useState } from 'react';
 import type { Page, WorkspaceAPI, WorkspaceReply, WorkspaceState } from '../contracts/pages';
 import { storageLimits } from '../domain/pages';
@@ -18,12 +20,16 @@ function treeOrder(pages: Page[]) {
   }
   return ordered;
 }
-export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
+export function Pages({ api, editor, flush, requested }: {
+  api: WorkspaceAPI | undefined; editor: EditorAPI | undefined; flush: Flush; requested: { id: string } | null;
+}) {
   const [state, setState] = useState<WorkspaceState>();
   const [load, setLoad] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [editorEpoch, setEditorEpoch] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [parent, setParent] = useState('');
@@ -62,10 +68,28 @@ export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
     setDraft(page?.title ?? '');
     setParent(page?.parent ?? '');
   }
+  const appliedRequest = useRef<typeof requested>(null);
+  useEffect(() => {
+    if (!requested || !state || appliedRequest.current === requested) return;
+    appliedRequest.current = requested;
+    const page = state.pages.find(p => p.id === requested.id);
+    if (page) { openPage(page, state.profile); setCollapsed(new Set()); }
+    else setError('This page is no longer available.');
+  }, [requested, state]);
+  async function selectPage(id: string) {
+    if (locked.current || !(await flush.current())) return;
+    const next = state?.pages.find(p => p.id === id);
+    if (next) { openPage(next); setNotice(''); setError(''); }
+  }
+  function acknowledge(id: string, revision: number) {
+    if (editBase.current?.id === id) editBase.current = { ...editBase.current, revision };
+    setState(prev => prev && ({ ...prev, pages: prev.pages.map(p => p.id === id ? { ...p, revision } : p) }));
+  }
   function reload() { setBusy(true); setError(''); setNotice(''); setLoad(value => value + 1); }
   async function save(operation: () => Promise<WorkspaceReply>, success: string) {
     if (locked.current || busy) return;
     locked.current = true;
+    if (!(await flush.current())) { locked.current = false; return; }
     setBusy(true); setError(''); setNotice('Saving…');
     try {
       const reply = await operation();
@@ -75,6 +99,7 @@ export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
       if (next.profile !== state?.profile) {
         openPage(); setNewTitle(''); setNewParent(''); newId.current = '';
       } else if (next.changed) {
+        setEditorEpoch(v => v + 1);
         openPage(next.pages.find(p => p.id === next.changed), next.profile);
         if (next.changed === newId.current) { newId.current = ''; setNewTitle(''); }
       } else if (selected && !next.pages.some(p => p.id === selected)) openPage();
@@ -92,6 +117,21 @@ export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
   const createParent = state.pages.some(p => p.id === newParent) ? newParent : '';
   const page = state.pages.find(p => p.id === selected);
   const target = editBase.current;
+  const byId = new Map(pages.map(p => [p.id,p]));
+  const hidden = new Set<string>();
+  const depth = new Map<string,number>();
+  for (const item of pages) {
+    depth.set(item.id, item.parent ? (depth.get(item.parent) ?? 0) + 1 : 0);
+    if (item.parent && (collapsed.has(item.parent) || hidden.has(item.parent))) hidden.add(item.id);
+  }
+  const parents = new Set(pages.map(p => p.parent));
+  const ancestors: Page[] = [];
+  for (let p = page; p; p = p.parent ? byId.get(p.parent) : undefined) ancestors.unshift(p);
+  const siblings = pages.filter(p => p.parent === page?.parent);
+  const siblingIndex = siblings.findIndex(p => p.id === selected);
+  function reorder(item: Page, parent: string | null, before: string | null) {
+    void save(() => api!.movePage({ profile, id: item.id, revision: editBase.current?.id === item.id ? editBase.current.revision : item.revision, parent, before }), 'Page moved.');
+  }
   const backupId = backup || backups.at(-1)?.id;
   const profileLabel = (id: string) => id === 'primary' ? 'Original profile' : 'Restored copy ' + profiles.indexOf(id);
   return <section className="pages-workspace" aria-label="Local pages">
@@ -113,19 +153,32 @@ export function Pages({ api }: { api: WorkspaceAPI | undefined }) {
         <button className="back primary" disabled={!newTitle.trim()}>Create page</button>
       </form>}
       {!state.needsRecovery && <div className="page-columns"><section aria-label="Page list"><h2>{pages.length ? 'Your pages' : 'No pages yet'}</h2>
-        {pages.length > 0 && <ul className="page-list">{pages.map(p => <li key={p.id}>
-          <button type="button" aria-pressed={p.id === selected} onClick={() => { openPage(p); setNotice(''); }}>
+        {pages.length > 0 && <ul className="page-list">{pages.filter(p => !hidden.has(p.id)).map(p => <li key={p.id} data-depth={Math.min(depth.get(p.id) ?? 0, 4)}
+          draggable onDragStart={e => e.dataTransfer.setData('application/x-researchos-page', p.id)}
+          onDragOver={e => { if (e.dataTransfer.types.includes('application/x-researchos-page')) e.preventDefault(); }}
+          onDrop={e => { e.preventDefault(); const item = byId.get(e.dataTransfer.getData('application/x-researchos-page'));
+            if (item && item.id !== p.id) reorder(item, p.parent, p.id); }}>
+          {parents.has(p.id) && <button type="button" className="disclose" aria-label={(collapsed.has(p.id) ? 'Expand ' : 'Collapse ') + p.title}
+            aria-expanded={!collapsed.has(p.id)} onClick={() => setCollapsed(prev => {
+              const next = new Set(prev); if (next.has(p.id)) next.delete(p.id); else next.add(p.id); return next;
+            })}>{collapsed.has(p.id) ? '▸' : '▾'}</button>}
+          <button type="button" aria-pressed={p.id === selected} onClick={() => void selectPage(p.id)}>
             {p.parent && <span aria-hidden="true">↳ </span>}{p.title}</button></li>)}</ul>}
       </section>
-        {page && target && <section aria-label="Open page" className="open-page"><h2>{page.title}</h2>
-          <form className="page-form" onSubmit={e => { e.preventDefault(); void save(() => api.renamePage({ ...target, title: draft }), 'Title saved.'); }}>
+        {page && target && <section aria-label="Open page" className="open-page">{ancestors.length > 1 && <p className="breadcrumb" aria-label="Page breadcrumb">{ancestors.map(p => p.title).join(' / ')}</p>}
+          <h2>{page.title}</h2>
+          {editor && <DocumentEditor key={profile + page.id + editorEpoch} api={editor} id={page.id} profile={profile} pages={pages}
+            flush={flush} openPage={id => void selectPage(id)} ack={acknowledge} />}
+          <form className="page-form" onSubmit={e => { e.preventDefault(); void save(() => api.renamePage({ ...editBase.current!, title: draft }), 'Title saved.'); }}>
             <label>Page title<input value={draft} maxLength={storageLimits.title} onChange={e => setDraft(e.target.value)} /></label>
             <button className="back" disabled={!draft.trim() || draft.trim() === page.title}>Save title</button>
           </form>
           <label>Move under<select value={parent} onChange={e => setParent(e.target.value)}><option value="">Top level</option>
             {pages.filter(p => p.id !== page.id).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-          <div className="sample-actions"><button className="back" disabled={(parent || null) === page.parent} onClick={() => void save(() => api.movePage({ ...target, parent: parent || null }), 'Page moved.')}>Move page</button>
-            <button className="back" onClick={() => void save(() => api.archivePage(target), 'Page archived.')}>Archive page</button></div>
+          <div className="sample-actions"><button className="back" disabled={(parent || null) === page.parent} onClick={() => void save(() => api.movePage({ ...editBase.current!, parent: parent || null }), 'Page moved.')}>Move page</button>
+            <button type="button" className="back" disabled={siblingIndex <= 0} onClick={() => reorder(page, page.parent, siblings[siblingIndex-1]!.id)}>Move page up</button>
+            <button type="button" className="back" disabled={siblingIndex < 0 || siblingIndex >= siblings.length-1} onClick={() => reorder(page, page.parent, siblings[siblingIndex+2]?.id ?? null)}>Move page down</button>
+            <button className="back" onClick={() => void save(() => api.archivePage(editBase.current!), 'Page archived.')}>Archive page</button></div>
         </section>}</div>}
       <details className="recovery" open={state.needsRecovery || undefined}><summary>Backup and recovery</summary>
         <p>Restore opens a new profile. You can switch back to the original above.</p>

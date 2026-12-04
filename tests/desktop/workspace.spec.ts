@@ -78,9 +78,9 @@ test('@security isolated renderer exposes only the named desktop and workspace m
     }
     expect(await page.evaluate(() => ({
       methods: Object.keys(window.researchOS ?? {}), workspace: Object.keys(window.researchOS?.workspace ?? {}).sort(),
-      hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
-    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace'],
-      workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
+      editor: Object.keys(window.researchOS?.editor ?? {}).sort(), hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
+    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace', 'editor', 'onCloseRequest'],
+      editor: ['preferences','read','save','search','setTheme'], workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
   } finally { await close(); }
 });
 

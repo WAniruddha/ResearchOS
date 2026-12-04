@@ -177,3 +177,46 @@ it('keeps backups reachable when a schema-readable page or its current history i
     } finally { await recovery.close(); }
   });
 }, 30000);
+
+it('replays committed blocks, backlinks and FTS from a G2 backup, and rejects a mismatched index', async () => {
+  await withWorkspace(async (service, root) => {
+    const source = randomUUID(), target = randomUUID();
+    for (const [id, title] of [[source,'Source'],[target,'Target']] as const) {
+      await ok(service, { method: 'createPage', args: [{ profile: 'primary', id, title, parent: null }] });
+    }
+    const block = { id: randomUUID(), kind: 'quote', runs: [{ text: 'quartz' }, { page: target }] };
+    const args = { profile: 'primary', id: source, blocks: [block], revision: 1 };
+    expect(service.handleEditor(true, entryURL, 'save', [args])).toMatchObject({ ok: true, data: { revision: 2 } });
+    const saved = await ok(service, { method: 'createBackup', args: ['primary'] });
+    expect(service.handleEditor(true, entryURL, 'save', [{ ...args, revision: 2, blocks: [] }])).toMatchObject({ ok: true });
+    const { profile } = await ok(service, { method: 'restoreBackup', args: ['primary', saved.backups[0]!.id] });
+    expect(service.handleEditor(true, entryURL, 'read', [{ profile, id: source }])).toMatchObject({ data: { blocks: [block] } });
+    expect(service.handleEditor(true, entryURL, 'read', [{ profile, id: target }])).toMatchObject({ data: { backlinks: [{ id: source }] } });
+    expect(service.handleEditor(true, entryURL, 'search', [{ profile, query: 'quartz' }])).toMatchObject({ data: { hits: [{ id: source }] } });
+    const altered = new Database(join(root, 'profiles', profile, 'workspace.sqlite'));
+    try { altered.prepare("UPDATE search_fts SET body='uncommitted'").run(); } finally { altered.close(); }
+    expect(await service.handle(true, entryURL, 'createBackup', [profile])).toMatchObject({ ok: false, code: 'CORRUPT' });
+  });
+});
+
+it('backs up a real R03 schema before migrating its active page titles into FTS', async () => {
+  await withWorkspace(async (service, root) => {
+    await service.close();
+    const file = join(root,'profiles','primary','workspace.sqlite');
+    unlinkSync(file);
+    const old = new Database(file);
+    const page = randomUUID(), now = new Date().toISOString();
+    try {
+      migrate(old,1);
+      old.prepare('INSERT INTO pages VALUES(?,NULL,?,0,?,?,1)').run(page,'Predecessor quartz',now,now);
+      migrate(old,2);
+    } finally { old.close(); }
+    const current = await WorkspaceService.open(root);
+    try {
+      const tree = await ok(current,{method:'listTree',args:[]});
+      expect(verifySnapshot(join(root,'snapshots',tree.backups[0]!.id),tree.backups[0]!.id).schema).toBe(2);
+      expect(current.handleEditor(true,entryURL,'search',[{profile:'primary',query:'quartz'}])).toMatchObject({data:{hits:[{id:page}]}});
+      expect(current.handleEditor(true,entryURL,'read',[{profile:'primary',id:page}])).toMatchObject({data:{revision:1,blocks:[]}});
+    } finally { await current.close(); }
+  });
+});

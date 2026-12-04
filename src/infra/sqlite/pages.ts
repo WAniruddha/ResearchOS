@@ -3,6 +3,8 @@ import { lstatSync, type BigIntStats } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { pageSchema, pageTitle, uuid, type Page } from '../../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../../domain/pages';
+import { pageDocument, reindex, searchPages, writeBlocks } from './documents';
+import { blocksSchema, type Block } from '../../domain/document';
 import { inspectVersion, migrate } from './migrations';
 
 export class PageStore {
@@ -14,6 +16,8 @@ export class PageStore {
       if (file !== ':memory:') this.identity = lstatSync(file, { bigint: true });
       if (existing && inspectVersion(this.db) === 0) throw new WorkspaceFault('CORRUPT');
       migrate(this.db);
+      const maxPages = Math.floor(storageLimits.bytes / Number(this.db.pragma('page_size', { simple: true })));
+      if (Number(this.db.pragma('max_page_count = ' + maxPages, { simple: true })) > maxPages) throw new WorkspaceFault('LIMIT');
       this.db.pragma('journal_mode = WAL');
       this.db.pragma('synchronous = FULL');
     } catch (error) { this.db.close(); throw error; }
@@ -49,6 +53,7 @@ export class PageStore {
   }
   private record(id: string) {
     if (Number(this.db.prepare('SELECT count(*) FROM revisions').pluck().get()) >= storageLimits.revisions) throw new WorkspaceFault('LIMIT');
+    reindex(this.db, id);
     this.db.prepare(`INSERT INTO revisions SELECT ?,id,revision,
       json_object('title',title,'parent',parent_id,'sortKey',sort_key,'archived',archived_at),updated_at FROM pages WHERE id=?`).run(randomUUID(), id);
   }
@@ -79,18 +84,42 @@ export class PageStore {
       this.record(id);
     }).immediate();
   }
+  readDocument(id: string) { return pageDocument(this.db, id); }
+  search(query: string) { return searchPages(this.db, query); }
+  saveDocument(id: string, revision: number, blocks: Block[], simulateFailure = false) {
+    return this.db.transaction(() => {
+      const current = this.readDocument(id);
+      if (current.revision === revision + 1 && JSON.stringify(blocksSchema.parse(blocks)) === JSON.stringify(current.blocks)) return current.revision;
+      this.change(id, revision, () => {
+        writeBlocks(this.db, id, revision + 1, blocks);
+        if (simulateFailure) throw new WorkspaceFault('UNAVAILABLE');
+      });
+      return revision + 1;
+    }).immediate();
+  }
   rename(id: string, revision: number, title: string) {
     const validated = pageTitle.parse(title);
     this.change(id, revision, () => { this.db.prepare('UPDATE pages SET title=? WHERE id=?').run(validated, id); });
   }
-  move(id: string, revision: number, parent: string | null) {
+  move(id: string, revision: number, parent: string | null, before?: string | null) {
     this.change(id, revision, () => {
       this.checkParent(parent);
       const cycle = this.db.prepare(`WITH RECURSIVE ancestors(id) AS (
         SELECT ? UNION SELECT p.parent_id FROM pages p JOIN ancestors a ON p.id=a.id WHERE p.parent_id IS NOT NULL
       ) SELECT 1 FROM ancestors WHERE id=?`).get(parent, id);
       if (cycle) throw new WorkspaceFault('CYCLE');
-      this.db.prepare('UPDATE pages SET parent_id=?,sort_key=? WHERE id=?').run(parent, this.position(parent), id);
+      let position = this.position(parent);
+      if (before) {
+        const anchor = this.db.prepare('SELECT sort_key FROM pages WHERE id=? AND parent_id IS ? AND archived_at IS NULL').pluck().get(before, parent);
+        if (typeof anchor !== 'number' || before === id) throw new WorkspaceFault('STALE');
+        position = anchor;
+        const siblings = this.db.prepare(`SELECT id,revision FROM pages WHERE parent_id IS ? AND id<>? AND sort_key>=?
+          AND archived_at IS NULL ORDER BY sort_key DESC`).all(parent, id, anchor) as Pick<Page, 'id'|'revision'>[];
+        for (const sibling of siblings) this.change(sibling.id, sibling.revision, () => {
+          this.db.prepare('UPDATE pages SET sort_key=sort_key+1 WHERE id=?').run(sibling.id);
+        });
+      }
+      this.db.prepare('UPDATE pages SET parent_id=?,sort_key=? WHERE id=?').run(parent, position, id);
     });
   }
   archive(id: string, revision: number) {

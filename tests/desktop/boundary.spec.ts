@@ -94,3 +94,30 @@ test('@security a navigation request leaves the installed top frame and its perm
     expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'geolocation' })).state)).toBe('denied');
   } finally { await close(); }
 });
+
+test('@security editor IPC accepts normal text through its bounded contracts and stores no bodies in web storage', async () => {
+  const {page,close} = await launch();
+  try {
+    const results = await page.evaluate(async () => {
+      const api = window.researchOS!, editor = api.editor!, profile = 'primary', id = crypto.randomUUID();
+      await api.workspace.createPage({profile,id,title:'Normal fixture',parent:null});
+      const marker = 'SYNTHETIC-RESTRICTED-101';
+      const record = {id:crypto.randomUUID(),kind:'paragraph' as const,runs:[{text:'ordinary quartz'}]};
+      const body = {profile,id,revision:1,blocks:[record]};
+      const unclassified = {...body, blocks:[{...record, classification:marker}]};
+      const blocked = await editor.save(unclassified);
+      const denied = await editor.save({...body,simulateFailure:true});
+      const saved = await editor.save(body);
+      const search = await editor.search({profile,query:marker});
+      const stale = await editor.read({profile:crypto.randomUUID(),id});
+      const wrongPartition = {profile,query:'quartz',partition:'restricted'};
+      const foreign = await editor.search(wrongPartition);
+      return {blocked,denied,saved,search,stale,foreign,web:[localStorage.length,sessionStorage.length]};
+    });
+    expect(results).toMatchObject({blocked:{code:'DENIED'},denied:{code:'DENIED'},saved:{ok:true},search:{data:{hits:[]}},
+      stale:{code:'STALE'},foreign:{code:'DENIED'},web:[0,0]});
+    await page.getByRole('button',{name:'Sensitive, locked'}).click();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } finally { await close(); }
+});

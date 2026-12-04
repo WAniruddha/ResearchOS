@@ -26,3 +26,7 @@ The installed desktop's top frame exposes `getInfo()`, `requestSample('public' |
 The normal synthetic window exposes eight named methods under `researchOS.workspace`. `listTree` returns pages, profile IDs, backup summaries and recovery status. `createPage` accepts a stable UUID, title and optional parent. `renamePage`, `movePage` and `archivePage` require the revision opened by the editor. Each write checks the active profile. `createBackup`, `restoreBackup` and `selectProfile` use managed IDs. A restore always opens a new profile. The damaged sample passes through the same validator as a real snapshot.
 
 The main process checks each sender, top frame and argument schema. Preload checks requests and replies. A stale write returns `STALE` and leaves the draft available for explicit reload and review. A failed backup integrity check returns `CORRUPT`. The renderer never receives a database path, backup file, SQL interface or arbitrary IPC method.
+
+## R04 editor
+
+The trusted top frame can read one active normal page, save a validated ordered block list against its expected revision, and query its profile's local FTS index. Results contain page UUIDs and titles. An archived target renders as a broken link. Revisions, links and search update in the same SQLite transaction. The preference API accepts only the light/dark theme. The native close request waits for the renderer to flush, and the main process accepts the reply only from the original frame for its pending request.

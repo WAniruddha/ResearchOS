@@ -60,3 +60,9 @@ For manual Windows acceptance, use the same checkout and approved setup, then ru
 `package.json` contains exact direct pins. `package-lock.json` records transitive versions, registry URLs, integrity and licence metadata. Electron 45.6.0, Forge 8.0.1 and its Squirrel maker package the app. React 19.3.1, Vite 8.4.1, TypeScript 6.0.3, Zod 4.6.7 and better-sqlite3 13.2.0 implement the shell and local probe. The selected tools use MIT or Apache-2.0 licences. Results and unverified platforms are recorded in the [R01 evidence](../evidence/R01-2026-12-02-attempt-1.md).
 
 Node 24 is an LTS line. Electron's native-module ABI must be exercised in its own runtime. The Forge plugin unpacks the native binding from ASAR. [Node releases](https://nodejs.org/en/about/previous-releases) · [Electron native modules](https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules) · [Forge native unpacking](https://www.electronforge.io/config/plugins/auto-unpack-natives)
+
+## R04 workspace editor
+
+`npm run demo` opens the seeded Field notebook in the isolated R04 synthetic workspace. Its edits survive closing and reopening the demo in the same checkout. Use **Review tools → Simulate next write failure** in an open page to roll back the next edit once. **Retry save** writes the retained draft. The ordinary application and fresh test profiles reject this review-only request. Close the window to flush edits and exit. If saving fails, the window stays open and shows recovery controls.
+
+`npm run test:stress` also measures 100 individual committed edit/search cycles after seeding 1,000 normal pages and 10,000 blocks, repeated three times. `npm run test:visual` exercises the long editor page in both themes at Electron scale factors 1, 1.25 and 1.5. `npm run test:package` includes nested editing, links, search and native restart against the packaged executable.

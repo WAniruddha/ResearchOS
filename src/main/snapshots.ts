@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { backupInfo, pageSchema } from '../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
+import { verifyEditorSnapshot } from '../infra/sqlite/documents';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { privateDirectory, regularFile } from './storage-paths';
 
@@ -59,6 +60,7 @@ function databaseFacts(bytes: Buffer) {
       OR (SELECT r.snapshot_json FROM revisions r WHERE r.page_id=p.id AND r.revision=p.revision)
         IS NOT json_object('title',p.title,'parent',p.parent_id,'sortKey',p.sort_key,'archived',p.archived_at)
       LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
+    if (schema >= 3) verifyEditorSnapshot(db);
     return { schema, pages, revisions };
   } finally { db.close(); }
 }

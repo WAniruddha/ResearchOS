@@ -6,6 +6,8 @@ use FindBin qw($Bin);
 use Test::More;
 use Time::HiRes qw(sleep);
 use X11::Protocol;
+use X11::Auth;
+use Sys::Hostname qw(hostname);
 
 my ($xephyr) = @ARGV;
 die "Pass the Xephyr executable" unless $xephyr && -x $xephyr;
@@ -29,8 +31,20 @@ open my $auth, '|-', 'xauth', '-q', '-f', $authority or die $!;
 print {$auth} "add $display . ", unpack('H*', $cookie), "\n";
 close $auth or die "Could not initialise test authority";
 
+# Xwayland can issue the same local host credential for all display numbers.
+# Give just the child a private copy in that format; keep the test client on its original connection.
+my ($host_num) = $ENV{DISPLAY} =~ /:(\d+)(?:\.\d+)?$/;
+my $host_auth = X11::Auth->new;
+my ($host_type, $host_cookie) = $host_auth->get_by_host('localhost', 'Local', $host_num);
+die "Use an authenticated disposable Xvfb host" unless ($host_type // '') eq 'MIT-MAGIC-COOKIE-1';
+my $session_auth = "$authority.host";
+open my $session, '>:raw', $session_auth or die $!;
+chmod 0600, $session_auth or die $!;
+print {$session} pack('n', 256), map { pack('n/a*', $_) } (hostname(), '', $host_type, $host_cookie);
+close $session or die $!;
+
 my $server = fork // die $!;
-if ($server == 0) { exec 'perl', "$Bin/../../scripts/linux-review-display.pl", $xephyr, $display, $authority or die $!; }
+if ($server == 0) { $ENV{XAUTHORITY} = $session_auth; exec 'perl', "$Bin/../../scripts/linux-review-display.pl", $xephyr, $display, $authority or die $!; }
 END { if ($server) { kill 'TERM', $server; waitpid($server, 0); } }
 
 sub wait_until {

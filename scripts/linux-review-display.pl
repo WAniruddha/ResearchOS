@@ -22,7 +22,20 @@ unless (($auth_type // '') eq 'MIT-MAGIC-COOKIE-1' && length($cookie // '') == 1
     exit 2;
 }
 die "The requested review display is already in use" if -e "/tmp/.X11-unix/X$number" || -e "/tmp/.X$number-lock";
-my $host = X11::Protocol->new;
+# Use xauth's normal display lookup so Xwayland session-wide records work too.
+# The host credential is used only for our title-bar window, never on the private display.
+my $host_display = $ENV{DISPLAY} // '';
+die "Expected a local desktop display" unless $host_display =~ /^(?:unix)?:[0-9]+(?:[.][0-9]+)?$/;
+open my $lookup, '-|', 'xauth', '-i', 'list', $host_display or die "Could not read host display authority";
+my $host_cookie;
+while (my $record = <$lookup>) {
+    if (!defined $host_cookie && $record =~ /^\S+\s+MIT-MAGIC-COOKIE-1\s+([a-fA-F0-9]{32})\s*$/) {
+        $host_cookie = pack('H*', $1);
+    }
+}
+close $lookup or die "Could not look up the host display";
+die "No matching host display credential" unless defined $host_cookie;
+my $host = X11::Protocol->new($host_display, ['MIT-MAGIC-COOKIE-1', $host_cookie]);
 $host->{event_handler} = 'queue';
 my $viewer = $host->new_rsrc;
 $host->CreateWindow($viewer, $host->root, 'InputOutput', 'CopyFromParent', 'CopyFromParent', 0, 0, 1280, 800, 0,

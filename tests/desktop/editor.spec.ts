@@ -46,33 +46,79 @@ test('@e2e @sanity @package-storage saves nested blocks, resolves links and find
 });
 
 test('@e2e formats and reorders stable blocks with keyboard undo, redo and editable table cells', async () => {
-  const {page,errors,close} = await launch(undefined,{review:true});
+  const { page, errors, close } = await launch(undefined, { review: true });
   try {
-    const body = page.getByRole('textbox',{name:'Page body'});
+    const body = page.getByRole('textbox', { name: 'Page body' });
     await body.locator('p').click();
-    await page.getByRole('button',{name:'Insert block'}).click();
-    await page.getByRole('option',{name:'Quote',exact:true}).click();
+    await page.getByRole('button', { name: 'Insert block' }).click();
+    await page.getByRole('option', { name: 'Quote', exact: true }).click();
     await page.keyboard.type('My quotation');
     await expect(body.locator('blockquote')).toHaveText('My quotation');
     const block = await body.locator('blockquote').getAttribute('data-block');
-    await page.getByRole('button',{name:'Move block up'}).click();
-    const order = () => body.locator(':scope > [data-block]').evaluateAll(elements=>elements.map(e=>e.getAttribute('data-block')));
+    await page.getByRole('button', { name: 'Move block up' }).click();
+    const order = () => body.locator(':scope > [data-block]').evaluateAll(elements => elements.map(e => e.getAttribute('data-block')));
     expect((await order())[1]).toBe(block);
     await page.keyboard.press('Control+z');
     expect((await order())[2]).toBe(block);
     await page.keyboard.press('Control+Shift+z');
     expect((await order())[1]).toBe(block);
-    await page.getByRole('button',{name:'Insert block'}).click();
-    await page.getByRole('option',{name:'Table',exact:true}).click();
+    await page.getByRole('button', { name: 'Insert block' }).click();
+    await page.getByRole('option', { name: 'Table', exact: true }).click();
     const cells = body.getByRole('cell');
     await cells.first().click(); await page.keyboard.type('Angle');
-    await page.getByRole('button',{name:'Add row',exact:true}).click();
-    await cells.first().click(); await page.getByRole('button',{name:'Add column',exact:true}).click();
+    await page.getByRole('button', { name: 'Add row', exact: true }).click();
+    await cells.first().click(); await page.getByRole('button', { name: 'Add column', exact: true }).click();
     await expect(cells).toHaveCount(9);
     await expect(cells.first()).toHaveText('Angle');
     await expect(page.getByLabel('Save state')).toHaveText('Saved');
-    await page.getByRole('button',{name:'Switch to dark theme'}).click();
-    await expect.poll(()=>page.evaluate(async()=> (await window.researchOS!.editor!.preferences({})))).toMatchObject({data:{theme:'dark'}});
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    await expect.poll(() => page.evaluate(async () => (await window.researchOS!.editor!.preferences({})))).toMatchObject({ data: { theme: 'dark' } });
     expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+test('@e2e continues numbered and task lists, preserves the original ID on a leading split and dismisses slash with Escape', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    const body = page.getByRole('textbox', { name: 'Page body' });
+    const original = body.locator('p').first();
+    const id = await original.getAttribute('data-block');
+    await original.click();
+    await page.keyboard.press('Control+Home');
+    await original.evaluate(p => { const sel = getSelection()!; sel.collapse(p.firstChild, 0); });
+    await page.keyboard.press('Enter');
+    await expect(body.locator('p').filter({ hasText: 'three angles' })).toHaveAttribute('data-block', id!);
+    await page.getByRole('button', { name: 'Insert block' }).click();
+    await page.getByRole('option', { name: 'Numbered list' }).click();
+    await page.keyboard.type('First'); await page.keyboard.press('Enter'); await page.keyboard.type('Second');
+    await expect(body.locator('ol li')).toHaveText(['First', 'Second']);
+    await expect(body.locator('ol').last()).toHaveAttribute('start', '2');
+    await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('/');
+    await expect(page.getByRole('dialog', { name: 'Insert block' })).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(body).toBeFocused();
+  } finally { await close(); }
+});
+
+test('@e2e moving a linked sentence through the editor clipboard keeps its page UUID and fresh block identity', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    const body = page.getByRole('textbox', { name: 'Page body' });
+    const p = body.locator('p').first();
+    const original = await p.getAttribute('data-block');
+    await p.evaluate(el => {
+      (el.closest('[contenteditable]') as HTMLElement).focus();
+      const range = document.createRange(); range.selectNodeContents(el);
+      const s = getSelection()!; s.removeAllRanges(); s.addRange(range);
+    });
+    await page.keyboard.press('Control+c');
+    await page.getByRole('button', { name: 'Insert block' }).click();
+    await page.getByRole('option', { name: 'Paragraph', exact: true }).click();
+    await page.keyboard.press('Control+v');
+    await expect(body.getByRole('link', { name: 'Calibration notes' })).toHaveCount(2);
+    const next = body.locator('p').last();
+    expect(await next.getAttribute('data-block')).not.toBe(original);
+    await expect(page.getByLabel('Save state')).toHaveText('Saved');
+    await next.getByRole('link').click();
+    await expect(page.getByRole('region', { name: 'Backlinks' }).getByRole('button', { name: 'Field notebook' })).toBeVisible();
   } finally { await close(); }
 });

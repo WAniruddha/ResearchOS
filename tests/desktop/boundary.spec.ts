@@ -121,3 +121,25 @@ test('@security editor IPC accepts normal text through its bounded contracts and
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } finally { await close(); }
 });
+
+test('@security a search queued beside a delayed save cannot open on the locked route',async()=>{
+  const {app,page,close}=await launch(undefined,{review:true});
+  try {
+    await app.evaluate(({ipcMain})=>{
+      ipcMain.removeHandler('researchos:editor:save');
+      ipcMain.handle('researchos:editor:save',()=>new Promise(resolve=>{
+        ipcMain.once('r04-release-save',()=>resolve({ok:true,data:{revision:3}}));
+      }));
+    });
+    const body=page.getByRole('textbox',{name:'Page body'});
+    await body.locator('p').click(); await page.keyboard.type('modified');
+    await expect(page.getByLabel('Save state')).toHaveText('Saving');
+    await page.getByRole('button',{name:'Sensitive, locked'}).click();
+    await page.keyboard.press('Control+k');
+    await app.evaluate(({ipcMain})=>{ipcMain.emit('r04-release-save');});
+    await expect(page.getByRole('heading',{name:'Sensitive workspace locked'})).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button',{name:'Return to Home'}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } finally {await close();}
+});

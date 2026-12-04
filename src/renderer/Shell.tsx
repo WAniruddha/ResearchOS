@@ -76,15 +76,19 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const [palette, setPalette] = useState(false);
   const [requestedPage, setRequestedPage] = useState<{ id: string } | null>(null);
+  const navigation = useRef(0);
   const focusBeforeSearch = useRef<HTMLElement | null>(null);
   const themeTouched = useRef(false);
   function openPage(id: string) { setRequestedPage({ id }); setRoute('Pages'); }
   async function navigate(next: Route) {
+    navigation.current++;
     if (route === 'Pages' && !(await flush.current())) return;
-    setRequestedPage(null); setRoute(next);
+    setPalette(false); setRequestedPage(null); setRoute(next);
   }
   async function search() {
+    const token = navigation.current;
     if (route === 'Sensitive' || !api?.editor || !(await flush.current())) return;
+    if (token !== navigation.current) return;
     focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setPalette(true);
   }
@@ -145,7 +149,7 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
           <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
         </section>}
       </main>
-      {palette && api && <SearchPalette api={api} close={closeSearch} open={id => { setPalette(false); openPage(id); }} />}
+      {palette && route !== 'Sensitive' && api && <SearchPalette api={api} close={closeSearch} open={id => { setPalette(false); openPage(id); }} />}
       <footer><BuildStatus api={api} onReview={openPage} /></footer>
     </div>
   </div>;

@@ -6,11 +6,18 @@ import { failure, profileId, uuid, workspaceRequestSchema, type WorkspaceRequest
 import { editorRequest, type EditorMethod } from '../contracts/editor';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
+import { migrateCatalog } from '../infra/sqlite/catalog';
 import { PageStore } from '../infra/sqlite/pages';
 import { databaseFile, privateDirectory, regularFile } from './storage-paths';
 import { readSnapshot, verifySnapshot, writeSnapshot } from './snapshots';
 import { seedEditorReview } from './editor-review';
 import { entryURL } from './policy';
+
+function storageFailure(error: unknown) {
+  if (error instanceof WorkspaceFault) return failure(error.code);
+  if (error instanceof Database.SqliteError && error.code === 'SQLITE_FULL') return failure('LIMIT');
+  return failure('UNAVAILABLE');
+}
 
 function flushDirectory(path: string) {
   if (process.platform === 'win32') return;
@@ -88,7 +95,7 @@ export class WorkspaceService {
         try { service.pages = await service.openPages(service.active); }
         catch { /* The independent catalog can still restore a verified snapshot or open another profile. */ }
       }
-      catalog.exec("CREATE TABLE IF NOT EXISTS preferences(slot INTEGER PRIMARY KEY CHECK(slot=1),theme TEXT NOT NULL CHECK(theme IN ('light','dark'))) STRICT");
+      migrateCatalog(catalog);
       return service;
     } catch (error) { service.pages?.close(); catalog.close(); throw error; }
   }
@@ -212,13 +219,17 @@ export class WorkspaceService {
       if (request.data.profile !== this.active) return failure('STALE');
       if (!this.pages) return failure('UNAVAILABLE');
       if (request.method === 'search') return { ok: true, data: { hits: this.pages.search(request.data.query) } };
+      if (request.method === 'copy') {
+        const { id, title, blocks } = request.data;
+        return { ok: true, data: { revision: this.pages.copyDocument(id,title,blocks) } };
+      }
       if (request.method === 'save') {
         const arg = request.data;
         if (arg.simulateFailure && !this.review) return failure('DENIED');
         return { ok: true, data: { revision: this.pages.saveDocument(arg.id,arg.revision,arg.blocks,arg.simulateFailure) } };
       }
       return { ok: true, data: { ...this.pages.readDocument(request.data.id), review: this.review } };
-    } catch (error) { return failure(error instanceof WorkspaceFault ? error.code : 'UNAVAILABLE'); }
+    } catch (error) { return storageFailure(error); }
   }
   private async execute(request: WorkspaceRequest) {
     this.checkStorage();
@@ -262,7 +273,7 @@ export class WorkspaceService {
     const recovery = ['createBackup', 'restoreBackup', 'selectProfile'].includes(input.data.method);
     if (recovery) this.pending = operation;
     try { return { ok: true, data: await operation }; }
-    catch (error) { return failure(error instanceof WorkspaceFault ? error.code : 'UNAVAILABLE'); }
+    catch (error) { return storageFailure(error); }
     finally { if (this.pending === operation) this.pending = undefined; }
   }
   async close() {

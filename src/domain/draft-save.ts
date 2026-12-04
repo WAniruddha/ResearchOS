@@ -10,7 +10,7 @@ export class DraftSave {
   private pending: Promise<boolean> | undefined;
   private timer?: ReturnType<typeof setTimeout>;
   constructor(public revision: number, private write: (revision: number, blocks: Block[]) => Promise<Receipt>,
-    private notify: () => void) {}
+    private notify: () => void) { }
   edit(blocks: Block[]) {
     this.draft = blocks;
     clearTimeout(this.timer);
@@ -27,6 +27,11 @@ export class DraftSave {
     this.error = undefined;
     this.pending = this.drain().finally(() => { this.pending = undefined; });
     return this.pending;
+  }
+  overwriteReviewed(revision: number) {
+    if (this.error !== 'STALE') return Promise.resolve(false);
+    this.revision = revision;
+    return this.flush(true);
   }
   private async drain() {
     while (this.draft) {

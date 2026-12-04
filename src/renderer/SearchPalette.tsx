@@ -7,7 +7,7 @@ export function SearchPalette({ api, close, open }: { api: DesktopAPI; close: ()
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [profile, setProfile] = useState('');
-  const [hits, setHits] = useState<Pick<Page,'id'|'title'>[]>([]);
+  const [hits, setHits] = useState<Pick<Page, 'id' | 'title'>[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [index, setIndex] = useState(0);

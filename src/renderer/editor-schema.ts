@@ -1,5 +1,7 @@
 import { Editor, Extension, Mark, Node, type JSONContent } from '@tiptap/core';
-import { history, redo, undo } from '@tiptap/pm/history';
+import { closeHistory, history, redo, undo } from '@tiptap/pm/history';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { uuid } from '../contracts/pages';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { Node as PMNode, DOMOutputSpec } from '@tiptap/pm/model';
 import katex from 'katex';
@@ -21,11 +23,17 @@ function inlineJSON(runs: Run[]): JSONContent[] {
 export function editorJSON(blocks: Block[]): JSONContent {
   const content = blocks.map((block): JSONContent => {
     const attrs = { id: block.id };
-    if (block.kind === 'table') return { type: 'table', attrs, content: block.rows.map(row => ({
-      type: 'row', content: row.map(text => ({ type: 'cell', content: text ? [{ type: 'text', text }] : [] })),
-    })) };
-    return { type: block.kind, attrs: { ...attrs, ...('state' in block ? { state: block.state } : {}),
-      ...('level' in block ? { level: block.level } : {}) }, content: inlineJSON(block.runs) };
+    if (block.kind === 'table') return {
+      type: 'table', attrs, content: block.rows.map(row => ({
+        type: 'row', content: row.map(text => ({ type: 'cell', content: text ? [{ type: 'text', text }] : [] })),
+      }))
+    };
+    return {
+      type: block.kind, attrs: {
+        ...attrs, ...('state' in block ? { state: block.state } : {}),
+        ...('level' in block ? { level: block.level } : {})
+      }, content: inlineJSON(block.runs)
+    };
   });
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph', attrs: { id: newId() } }] };
 }
@@ -47,9 +55,11 @@ export function documentBlocks(doc: PMNode): Block[] {
     const runs: Run[] = [];
     node.forEach(child => {
       if (child.type.name === 'pageLink') runs.push({ page: child.attrs.page });
-      else if (child.text) runs.push({ text: child.text,
+      else if (child.text) runs.push({
+        text: child.text,
         ...(child.marks.some(mark => mark.type.name === 'bold') ? { bold: true as const } : {}),
-        ...(child.marks.some(mark => mark.type.name === 'italic') ? { italic: true as const } : {}) });
+        ...(child.marks.some(mark => mark.type.name === 'italic') ? { italic: true as const } : {})
+      });
     });
     if (kind === 'heading') result.push({ id, kind, runs, level: node.attrs.level });
     else if (kind === 'task') result.push({ id, kind, runs, state: node.attrs.state });
@@ -104,8 +114,10 @@ const task = Node.create({
         ...found.attrs, state: found.attrs.state === 'done' ? 'todo' : 'done',
       }));
     };
-    return { dom, contentDOM, update, stopEvent: event => toggle.contains(event.target as HTMLElement),
-      ignoreMutation: m => m.type !== 'selection' && !contentDOM.contains(m.target) };
+    return {
+      dom, contentDOM, update, stopEvent: event => toggle.contains(event.target as HTMLElement),
+      ignoreMutation: m => m.type !== 'selection' && !contentDOM.contains(m.target)
+    };
   },
 });
 const equation = Node.create({
@@ -134,14 +146,22 @@ const equation = Node.create({
   },
 });
 function formatMark(name: 'bold' | 'italic', tag: string) {
-  return Mark.create({ name, parseHTML: () => [{ tag }], renderHTML: () => [tag, 0],
-    addKeyboardShortcuts() { return { [name === 'bold' ? 'Mod-b' : 'Mod-i']: () => this.editor.commands.toggleMark(name) }; } });
+  return Mark.create({
+    name, parseHTML: () => [{ tag }], renderHTML: () => [tag, 0],
+    addKeyboardShortcuts() { return { [name === 'bold' ? 'Mod-b' : 'Mod-i']: () => this.editor.commands.toggleMark(name) }; }
+  });
 }
 export function extensions(title: (id: string) => string | undefined, open: (id: string) => void) {
   const link = Node.create({
     name: 'pageLink', group: 'inline', inline: true, atom: true, selectable: true,
-    addAttributes: () => ({ page: { default: null, rendered: false } }),
-    renderHTML: () => ['span', { class: 'page-link' }, 'Page link'],
+    addAttributes: () => ({ page: { default: null, rendered: false, parseHTML: (element: HTMLElement) => element.dataset.workspaceLink ?? null } }),
+    parseHTML: () => [{
+      tag: 'span[data-workspace-link]', getAttrs: element => {
+        const value = (element as HTMLElement).dataset.workspaceLink;
+        return uuid.safeParse(value).success ? { page: value } : false;
+      }
+    }],
+    renderHTML: ({ node }) => ['span', { class: 'page-link', 'data-workspace-link': node.attrs.page }, title(node.attrs.page) ?? 'Broken link'],
     addNodeView: () => ({ node }) => {
       const dom = document.createElement('span');
       dom.contentEditable = 'false'; dom.tabIndex = 0; dom.className = 'page-link';
@@ -156,14 +176,28 @@ export function extensions(title: (id: string) => string | undefined, open: (id:
     Node.create({ name: 'doc', topNode: true, content: 'block+' }),
     Node.create({ name: 'text', group: 'inline' }),
     ...Object.keys(tags).map(kind => textBlock(kind as keyof typeof tags)), task, equation, link,
-    Node.create({ name: 'table', group: 'block', content: 'row+', isolating: true, addAttributes: attributes,
-      renderHTML: ({ node }) => ['table', { 'data-block': node.attrs.id }, ['tbody', 0]] }),
+    Node.create({
+      name: 'table', group: 'block', content: 'row+', isolating: true, addAttributes: attributes,
+      renderHTML: ({ node }) => ['table', { 'data-block': node.attrs.id }, ['tbody', 0]]
+    }),
     Node.create({ name: 'row', content: 'cell+', renderHTML: () => ['tr', 0] }),
     Node.create({ name: 'cell', content: 'text*', marks: '', isolating: true, renderHTML: () => ['td', 0] }),
     formatMark('bold', 'strong'), formatMark('italic', 'em'),
     Extension.create({
       name: 'workspaceHistory',
+      priority: 110,
       addProseMirrorPlugins: () => [history(), new Plugin({
+        props: {
+          decorations(state) {
+            const ordered: Decoration[] = [];
+            let number = 0;
+            state.doc.forEach((node, pos) => {
+              if (node.type.name !== 'numbered') { number = 0; return; }
+              ordered.push(Decoration.node(pos, pos + node.nodeSize, { start: String(++number) }));
+            });
+            return DecorationSet.create(state.doc, ordered);
+          },
+        },
         appendTransaction(transactions, _old, state) {
           if (!transactions.some(t => t.docChanged)) return;
           const ids = new Set<string>();
@@ -177,9 +211,30 @@ export function extensions(title: (id: string) => string | undefined, open: (id:
         },
       })],
       addKeyboardShortcuts() {
-        return { 'Mod-z': () => undo(this.editor.state, this.editor.view.dispatch),
+        return {
+          Enter: () => {
+            const { state, view } = this.editor;
+            const pos = state.selection.$from;
+            if (!state.selection.empty || pos.depth !== 1 || !pos.parent.isTextblock) return false;
+            const node = pos.parent;
+            const list = ['numbered', 'bullet', 'task'].includes(node.type.name);
+            const tr = state.tr;
+            if (node.content.size && pos.parentOffset === 0 && node.type.name !== 'code') {
+              const type = list ? node.type : state.schema.nodes.paragraph!;
+              const empty = type.create({ id: newId() });
+              tr.insert(pos.before(1), empty);
+              tr.setSelection(TextSelection.create(tr.doc, pos.pos + empty.nodeSize));
+            } else if (list && node.content.size) {
+              tr.split(pos.pos, 1, [{ type: node.type, attrs: { ...node.attrs, id: newId(), ...(node.type.name === 'task' ? { state: 'todo' } : {}) } }]);
+            } else if (list) {
+              tr.setNodeMarkup(pos.before(1), state.schema.nodes.paragraph!, { id: node.attrs.id });
+            } else return false;
+            view.dispatch(closeHistory(tr).scrollIntoView());
+            return true;
+          }, 'Mod-z': () => undo(this.editor.state, this.editor.view.dispatch),
           'Mod-Shift-z': () => redo(this.editor.state, this.editor.view.dispatch),
-          'Mod-y': () => redo(this.editor.state, this.editor.view.dispatch) };
+          'Mod-y': () => redo(this.editor.state, this.editor.view.dispatch)
+        };
       },
     }),
   ];
@@ -193,12 +248,12 @@ export function insertBlock(editor: Editor, kind: Kind) {
   const id = replace ? old.attrs.id : newId();
   const block: Block = kind === 'table' ? { id, kind, rows: [['', ''], ['', '']] } :
     kind === 'heading' ? { id, kind, level: 2, runs: [] } :
-    kind === 'task' ? { id, kind, state: 'todo', runs: [] } : { id, kind, runs: [] };
+      kind === 'task' ? { id, kind, state: 'todo', runs: [] } : { id, kind, runs: [] };
   const next = state.schema.nodeFromJSON(editorJSON([block]).content![0]!);
   const start = replace ? pos.before(1) : pos.after(1);
   const tr = state.tr.replaceWith(start, replace ? pos.after(1) : start, next);
   tr.setSelection(TextSelection.near(tr.doc.resolve(start + 1)));
-  editor.view.dispatch(tr.scrollIntoView()); editor.view.focus();
+  editor.view.dispatch(closeHistory(tr).scrollIntoView()); editor.view.focus();
 }
 export function moveBlock(editor: Editor, direction: number) {
   const pos = editor.state.selection.$from;
@@ -211,7 +266,7 @@ export function moveBlock(editor: Editor, direction: number) {
   const tr = editor.state.tr.replaceWith(0, editor.state.doc.content.size, blocks);
   const start = blocks.slice(0, other).reduce((size, node) => size + node.nodeSize, 0);
   tr.setSelection(TextSelection.near(tr.doc.resolve(start + 1)));
-  editor.view.dispatch(tr.scrollIntoView()); editor.view.focus();
+  editor.view.dispatch(closeHistory(tr).scrollIntoView()); editor.view.focus();
 }
 export function extendTable(editor: Editor, dimension: 'row' | 'column') {
   const pos = editor.state.selection.$from;

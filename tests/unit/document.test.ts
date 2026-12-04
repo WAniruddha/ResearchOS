@@ -21,7 +21,7 @@ it('flushes an edit made during a save using the acknowledged revision', async (
     seen.push(revision);
     await first;
     return { ok: true, revision: revision + 1 };
-  }, () => {});
+  }, () => { });
   writer.edit([]);
   const flush = writer.flush();
   writer.edit([{ id: randomUUID(), kind: 'paragraph', runs: [{ text: 'Latest' }] }]);

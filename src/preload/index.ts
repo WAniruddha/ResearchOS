@@ -45,7 +45,7 @@ const desktop: DesktopAPI = {
   requestSample: (...args) => invoke(requestSampleChannel, args, grantSchema),
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
-  editor: { preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
   onCloseRequest: callback => {
     beforeClose = callback;
     return () => { if (beforeClose === callback) beforeClose = async () => true; };

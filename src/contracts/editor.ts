@@ -6,16 +6,18 @@ import { pageTitle, profileId, uuid, workspaceFailure } from './pages';
 const revision = z.int().min(1).max(storageLimits.revisions);
 const reference = z.strictObject({ id: uuid, title: pageTitle });
 const page = z.strictObject({ profile: profileId, id: uuid });
-const theme = z.strictObject({ theme: z.enum(['light','dark']) });
+const theme = z.strictObject({ theme: z.enum(['light', 'dark']) });
 export const editorRequests = {
   preferences: z.strictObject({}), setTheme: theme,
   read: page,
+  copy: page.extend({ title: pageTitle, blocks: blocksSchema }),
   save: page.extend({ revision, blocks: blocksSchema, simulateFailure: z.literal(true).optional() }),
   search: z.strictObject({ profile: profileId, query: z.string().max(160) }),
 };
 export const editorRequest = z.discriminatedUnion('method', [
   z.strictObject({ method: z.literal('preferences'), data: editorRequests.preferences }),
   z.strictObject({ method: z.literal('setTheme'), data: editorRequests.setTheme }),
+  z.strictObject({ method: z.literal('copy'), data: editorRequests.copy }),
   z.strictObject({ method: z.literal('read'), data: editorRequests.read }),
   z.strictObject({ method: z.literal('save'), data: editorRequests.save }),
   z.strictObject({ method: z.literal('search'), data: editorRequests.search }),
@@ -29,7 +31,7 @@ function reply<T extends z.ZodType>(data: T) {
 }
 export const editorReplies = {
   preferences: reply(theme), setTheme: reply(theme),
-  read: reply(documentSchema),
+  read: reply(documentSchema), copy: reply(z.strictObject({ revision })),
   save: reply(z.strictObject({ revision })),
   search: reply(z.strictObject({ hits: z.array(reference).max(40) })),
 };

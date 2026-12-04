@@ -38,6 +38,7 @@ export function Pages({ api, editor, flush, requested }: {
   const [backup, setBackup] = useState('');
   const newId = useRef('');
   const editBase = useRef<{ id: string; profile: string; revision: number } | null>(null);
+  const controls = useRef<HTMLFieldSetElement>(null);
   const locked = useRef(false);
   useEffect(() => {
     let current = true;
@@ -86,10 +87,26 @@ export function Pages({ api, editor, flush, requested }: {
     setState(prev => prev && ({ ...prev, pages: prev.pages.map(p => p.id === id ? { ...p, revision } : p) }));
   }
   function reload() { setBusy(true); setError(''); setNotice(''); setLoad(value => value + 1); }
+  async function recoverEditor(openId?: string) {
+    if (locked.current) return;
+    locked.current = true;
+    const nextId = openId ?? selected;
+    openPage();
+    setBusy(true);
+    try {
+      const reply = await api?.listTree();
+      if (!reply?.ok) { setError('Could not reload pages.'); return; }
+      setState(reply.data); setEditorEpoch(n => n + 1);
+      openPage(reply.data.pages.find(p => p.id === nextId), reply.data.profile);
+    } catch { setError('Could not reload pages.'); }
+    finally { locked.current = false; setBusy(false); }
+  }
   async function save(operation: () => Promise<WorkspaceReply>, success: string) {
     if (locked.current || busy) return;
     locked.current = true;
-    if (!(await flush.current())) { locked.current = false; return; }
+    const fieldset = controls.current;
+    if (fieldset) fieldset.inert = true;
+    if (!(await flush.current())) { if (fieldset) fieldset.inert = false; locked.current = false; return; }
     setBusy(true); setError(''); setNotice('Saving…');
     try {
       const reply = await operation();
@@ -106,7 +123,7 @@ export function Pages({ api, editor, flush, requested }: {
       if (next.backups.length > (state?.backups.length ?? 0)) setBackup(next.backups.at(-1)!.id);
       setNotice(success);
     } catch { setError('Could not complete the operation. Reload pages to check the saved state.'); setNotice(''); }
-    finally { locked.current = false; setBusy(false); }
+    finally { if (fieldset) fieldset.inert = false; locked.current = false; setBusy(false); }
   }
   const feedback = error ? <div role="alert" className="page-feedback">{error}{' '}
     <button className="back" onClick={reload} disabled={busy}>Reload pages</button></div>
@@ -136,7 +153,7 @@ export function Pages({ api, editor, flush, requested }: {
   const profileLabel = (id: string) => id === 'primary' ? 'Original profile' : 'Restored copy ' + profiles.indexOf(id);
   return <section className="pages-workspace" aria-label="Local pages">
     {feedback}
-    <fieldset disabled={busy} className="page-controls">
+    <fieldset ref={controls} disabled={busy} className="page-controls">
       <legend className="sr-only">Manage synthetic pages</legend>
       <div className="workspace-bar"><label>Active profile <select value={profile} onChange={e => {
         const id = e.target.value; void save(() => api.selectProfile(profile, id), 'Opened ' + profileLabel(id) + '.');
@@ -168,7 +185,7 @@ export function Pages({ api, editor, flush, requested }: {
         {page && target && <section aria-label="Open page" className="open-page">{ancestors.length > 1 && <p className="breadcrumb" aria-label="Page breadcrumb">{ancestors.map(p => p.title).join(' / ')}</p>}
           <h2>{page.title}</h2>
           {editor && <DocumentEditor key={profile + page.id + editorEpoch} api={editor} id={page.id} profile={profile} pages={pages}
-            flush={flush} openPage={id => void selectPage(id)} ack={acknowledge} />}
+            flush={flush} recover={id => void recoverEditor(id)} openPage={id => void selectPage(id)} ack={acknowledge} />}
           <form className="page-form" onSubmit={e => { e.preventDefault(); void save(() => api.renamePage({ ...editBase.current!, title: draft }), 'Title saved.'); }}>
             <label>Page title<input value={draft} maxLength={storageLimits.title} onChange={e => setDraft(e.target.value)} /></label>
             <button className="back" disabled={!draft.trim() || draft.trim() === page.title}>Save title</button>

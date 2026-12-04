@@ -9,7 +9,7 @@ const run = z.union([
 const line = z.strictObject({ id, runs: z.array(run).max(1024) });
 export const blockSchema = z.union([
   line.extend({ kind: z.enum(['paragraph', 'bullet', 'numbered', 'quote']) }),
-  z.strictObject({ id, kind: z.enum(['code','equation']), runs: z.array(z.strictObject({text: text.min(1)})).max(1024) }),
+  z.strictObject({ id, kind: z.enum(['code', 'equation']), runs: z.array(z.strictObject({ text: text.min(1) })).max(1024) }),
   line.extend({ kind: z.literal('heading'), level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
   line.extend({ kind: z.literal('task'), state: z.enum(['todo', 'doing', 'done']) }),
   z.strictObject({ id, kind: z.literal('table'), rows: z.array(z.array(text).min(1).max(12)).min(1).max(40) })

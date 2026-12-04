@@ -220,3 +220,22 @@ it('backs up a real R03 schema before migrating its active page titles into FTS'
     } finally { await current.close(); }
   });
 });
+
+it('upgrades a legacy preference-free catalogue and refuses a table with an unknown shape',async()=>{
+  await withWorkspace(async(service,root)=>{
+    await service.close();
+    const file=join(root,'catalog.sqlite');
+    const legacy=new Database(file);
+    try {legacy.exec('DROP TABLE preferences; PRAGMA user_version=0');} finally {legacy.close();}
+    const upgraded=await WorkspaceService.open(root);
+    try {
+      expect(upgraded.handleEditor(true,entryURL,'setTheme',[{theme:'dark'}])).toMatchObject({data:{theme:'dark'}});
+    } finally {await upgraded.close();}
+    const current=await WorkspaceService.open(root);
+    try {expect(current.handleEditor(true,entryURL,'preferences',[{}])).toMatchObject({data:{theme:'dark'}});}
+    finally {await current.close();}
+    const invalid=new Database(file);
+    try {invalid.exec('DROP TABLE preferences; CREATE TABLE preferences(unknown TEXT)');} finally {invalid.close();}
+    await expect(WorkspaceService.open(root)).rejects.toThrow('integrity');
+  });
+});

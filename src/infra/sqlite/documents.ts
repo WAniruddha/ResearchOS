@@ -20,7 +20,7 @@ export function writeBlocks(db: Db, page: string, revision: number, blocks: Bloc
   db.prepare('INSERT INTO document_revisions(page_id,revision,blocks_json) VALUES(?,?,?)').run(page, revision, JSON.stringify(checked));
 }
 export function reindex(db: Db, page: string) {
-  const row = db.prepare('SELECT rowid,title,archived_at FROM pages WHERE id=?').get(page) as {rowid: number; title: string; archived_at: string | null};
+  const row = db.prepare('SELECT rowid,title,archived_at FROM pages WHERE id=?').get(page) as { rowid: number; title: string; archived_at: string | null };
   db.prepare('DELETE FROM search_fts WHERE rowid=?').run(row.rowid);
   if (!row.archived_at) {
     const body = readBlocks(db, page).map(blockText).join('\n');
@@ -38,7 +38,7 @@ export function pageDocument(db: Db, page: string) {
   const revision = db.prepare('SELECT revision FROM pages WHERE id=? AND archived_at IS NULL').pluck().get(page);
   if (typeof revision !== 'number') throw new WorkspaceFault('STALE');
   const backlinks = db.prepare(`SELECT DISTINCT p.id,p.title FROM page_links l JOIN blocks b ON b.id=l.block_id
-    JOIN pages p ON p.id=b.page_id WHERE l.target=? AND p.archived_at IS NULL ORDER BY p.title,p.id`).all(page) as Pick<Page, 'id'|'title'>[];
+    JOIN pages p ON p.id=b.page_id WHERE l.target=? AND p.archived_at IS NULL ORDER BY p.title,p.id`).all(page) as Pick<Page, 'id' | 'title'>[];
   return { id: page, revision, blocks: readBlocks(db, page), backlinks };
 }
 
@@ -62,7 +62,7 @@ export function verifyEditorSnapshot(db: Db) {
     const history = db.prepare('SELECT blocks_json FROM document_revisions WHERE page_id=? ORDER BY revision DESC LIMIT 1').pluck();
     for (const page of pages) {
       const blocks = readBlocks(db, page.id);
-      const rows = positions.all(page.id) as {id: string; order_key: number; revision: number}[];
+      const rows = positions.all(page.id) as { id: string; order_key: number; revision: number }[];
       for (const [i, block] of blocks.entries()) {
         const row = rows[i]!;
         if (row.id !== block.id || row.order_key !== i || row.revision > page.revision ||

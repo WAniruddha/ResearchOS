@@ -2,12 +2,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { DesktopAPI } from '../../src/contracts/desktop';
+import type { WorkspaceAPI } from '../../src/contracts/pages';
 import { Shell } from '../../src/renderer/Shell';
 
 afterEach(cleanup);
+const workspace: WorkspaceAPI = { listTree: vi.fn(), createPage: vi.fn(), renamePage: vi.fn(), movePage: vi.fn(),
+  archivePage: vi.fn(), createBackup: vi.fn(), restoreBackup: vi.fn(), selectProfile: vi.fn() };
 
 it('shows the main-process denial in Library and gives a different result if the check is unavailable', async () => {
   const api: DesktopAPI = {
+    workspace,
     getInfo: async () => ({ ok: false, code: 'DENIED', message: 'Operation unavailable.' }),
     requestSample: vi.fn<DesktopAPI['requestSample']>()
       .mockResolvedValueOnce({ ok: false, code: 'RESTRICTED', message: 'Restricted sample blocked. Nothing was imported.' })
@@ -33,12 +37,12 @@ it('starts on Home with an accessible workspace navigation', () => {
 it('recovers from an unavailable build identity through the named read-only call', async () => {
   const getInfo = vi.fn<DesktopAPI['getInfo']>()
     .mockRejectedValueOnce(new Error('synthetic disconnect'))
-    .mockResolvedValueOnce({ ok: true, data: { profile: 'R02 synthetic', revision: 'b'.repeat(40), version: '0.1.1' } });
-  render(<Shell api={{ getInfo, requestSample: vi.fn(), inspectSample: vi.fn() }} />);
+    .mockResolvedValueOnce({ ok: true, data: { profile: 'R03 synthetic', revision: 'b'.repeat(40), version: '0.1.2' } });
+  render(<Shell api={{ workspace, getInfo, requestSample: vi.fn(), inspectSample: vi.fn() }} />);
   expect(screen.getByRole('status').textContent).toContain('Checking');
   expect(await screen.findByRole('alert')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('R02 synthetic')).toBeDefined();
+  expect(await screen.findByText('R03 synthetic')).toBeDefined();
   expect(getInfo).toHaveBeenCalledTimes(2);
 });
 

@@ -1,0 +1,106 @@
+import Database from 'better-sqlite3';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { inspectVersion, migrate, schemaVersion } from '../../src/infra/sqlite/migrations';
+import { createDesktopProfile } from '../../src/main/profile';
+import { privateDirectory } from '../../src/main/storage-paths';
+import { WorkspaceService } from '../../src/main/workspace-service';
+import { entryURL } from '../../src/main/policy';
+import { verifySnapshot } from '../../src/main/snapshots';
+import type { WorkspaceRequest } from '../../src/contracts/pages';
+
+async function withWorkspace(test: (service: WorkspaceService,root: string) => Promise<void>) {
+  const run=createDesktopProfile(undefined,[process.cwd()]);
+  const root=privateDirectory(join(run.directory,'workspace'),true);
+  const service=await WorkspaceService.open(root);
+  try { await test(service,root); } finally { await service.close(); run.remove(); }
+}
+async function ok(service: WorkspaceService, request: WorkspaceRequest) {
+  const reply=await service.handle(true,entryURL,request.method,request.args);
+  if (!reply.ok) throw new Error(reply.code);
+  return reply.data;
+}
+it('verifies backups, restores to distinct profiles, and keeps both copies across reopen', async () => {
+  await withWorkspace(async (service,root) => {
+    const id=randomUUID();
+    await ok(service,{method:'createPage',args:[{profile:'primary',id,title:'First',parent:null}]});
+    const {backups}=await ok(service,{method:'createBackup',args:['primary']});
+    const snapshot=backups[0]!.id;
+    const directory=join(root,'snapshots',snapshot);
+    const manifest=verifySnapshot(directory,snapshot);
+    expect(manifest.sha256).toBe(createHash('sha256').update(readFileSync(join(directory,'workspace.sqlite'))).digest('hex'));
+    await ok(service,{method:'renamePage',args:[{profile:'primary',id,title:'Later',revision:1}]});
+    const restored=await ok(service,{method:'restoreBackup',args:['primary',snapshot]});
+    expect(restored.profile).not.toBe('primary');
+    expect(restored.pages[0]).toMatchObject({id,title:'First',revision:1});
+    expect(await service.handle(true,entryURL,'renamePage',[{profile:'primary',id,revision:1,title:'Old screen'}])).toMatchObject({code:'STALE'});
+    await service.close();
+    const reopened=await WorkspaceService.open(root);
+    try {
+      expect((await ok(reopened,{method:'listTree',args:[]})).profile).toBe(restored.profile);
+      const original=await ok(reopened,{method:'selectProfile',args:[restored.profile,'primary']});
+      expect(original.pages[0]).toMatchObject({id,title:'Later',revision:2});
+      const corrupt=await reopened.handle(true,entryURL,'restoreBackup',['primary','damaged-sample']);
+      expect(corrupt).toMatchObject({code:'CORRUPT'});
+      const bytes=readFileSync(join(directory,'workspace.sqlite'));
+      bytes[0]=0; writeFileSync(join(directory,'workspace.sqlite'),bytes);
+      expect(await reopened.handle(true,entryURL,'restoreBackup',['primary',snapshot])).toMatchObject({code:'CORRUPT'});
+      expect((await ok(reopened,{method:'listTree',args:[]}))).toEqual(original);
+    } finally { await reopened.close(); }
+  });
+}, 30000);
+it('refuses a second instance, wrong sender, unsafe manifest and linked database', async () => {
+  await withWorkspace(async (service,root) => {
+    await expect(WorkspaceService.open(root)).rejects.toThrow();
+    const request={profile:'primary',id:randomUUID(),title:'Synthetic',parent:null};
+    for (const [trusted,url] of [[false,entryURL],[true,entryURL+'sub']] as const)
+      expect(await service.handle(trusted,url,'createPage',[request])).toMatchObject({code:'DENIED'});
+    expect(await service.handle(true,entryURL,'restoreBackup',['primary','../workspace'])).toMatchObject({code:'DENIED'});
+    const {backups}=await ok(service,{method:'createBackup',args:['primary']});
+    const id=backups[0]!.id; const directory=join(root,'snapshots',id); const m=join(directory,'manifest.json');
+    const saved=readFileSync(m);
+    writeFileSync(m,JSON.stringify({...JSON.parse(saved.toString()),file:'../workspace.sqlite'}));
+    expect(() => verifySnapshot(directory,id)).toThrow('integrity');
+    writeFileSync(m,saved);
+    const alias=join(root,'snapshot-link');
+    symlinkSync(directory,alias,process.platform==='win32'?'junction':'dir');
+    expect(() => verifySnapshot(alias,id)).toThrow('integrity');
+    const file=join(directory,'workspace.sqlite');
+    const other=join(root,'untouched.sqlite'); copyFileSync(file,other); unlinkSync(file);
+    mkdirSync(file);
+    expect(() => verifySnapshot(directory,id)).toThrow('integrity');
+    expect(readFileSync(other).length).toBeGreaterThan(0);
+  });
+}, 30000);
+it('backs up the previous schema before migrating its rows and rejects unrecognised versions and ledger changes', async () => {
+  await withWorkspace(async (service,root) => {
+    await service.close();
+    const file=join(root,'profiles','primary','workspace.sqlite');
+    unlinkSync(file);
+    const legacy=new Database(file);
+    const id=randomUUID(); const now=new Date().toISOString();
+    try {
+      migrate(legacy,1); legacy.prepare('INSERT INTO pages VALUES(?,NULL,?,0,?,?,1)').run(id,'Legacy',now,now);
+    } finally { legacy.close(); }
+    const upgraded=await WorkspaceService.open(root);
+    try {
+      const result=await ok(upgraded,{method:'listTree',args:[]});
+      expect(result.pages[0]).toMatchObject({id,title:'Legacy'});
+      expect(verifySnapshot(join(root,'snapshots',result.backups[0]!.id),result.backups[0]!.id).schema).toBe(1);
+    } finally { await upgraded.close(); }
+    const migrated=new Database(file);
+    try {
+      expect(inspectVersion(migrated)).toBe(schemaVersion);
+      expect(migrated.prepare('SELECT revision FROM revisions WHERE page_id=?').pluck().get(id)).toBe(1);
+      migrated.prepare("UPDATE schema_migrations SET checksum='invalid' WHERE version=1").run();
+      expect(() => inspectVersion(migrated)).toThrow();
+      migrated.pragma('user_version = 999');
+      expect(() => migrate(migrated)).toThrow();
+      expect(migrated.prepare('SELECT title FROM pages WHERE id=?').pluck().get(id)).toBe('Legacy');
+    } finally { migrated.close(); }
+    expect(readdirSync(join(root,'profiles'))).toEqual(['primary']);
+  });
+}, 30000);
+

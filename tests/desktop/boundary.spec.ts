@@ -66,12 +66,12 @@ test('@security another sandboxed window receives a denial from the same named p
       try {
         await second.loadURL('researchos://desktop/');
         return await second.webContents.executeJavaScript(
-          "Promise.all([window.researchOS.getInfo(), window.researchOS.requestSample('public')])",
+          "Promise.all([window.researchOS.getInfo(), window.researchOS.requestSample('public'),window.researchOS.workspace.listTree()])",
         );
       } finally { second.destroy(); }
     });
     const refusal = { ok: false, code: 'DENIED', message: 'Operation unavailable.' };
-    expect(responses).toEqual([refusal, refusal]);
+    expect(responses).toEqual([refusal, refusal, refusal]);
   } finally { await close(); }
 });
 

@@ -10,7 +10,7 @@ export const expectedInfo: DesktopInfo = {
   profile: syntheticProfile,
 };
 
-export async function launch() {
+export async function launch(shared?: ReturnType<typeof createSyntheticProfile>) {
   const packaged = process.env.R01_PACKAGED === '1';
   const executable = process.platform === 'win32' ? 'ResearchOS.exe' : 'ResearchOS';
   let packagePath = join(process.cwd(), 'out', 'ResearchOS-' + process.platform + '-' + process.arch, executable);
@@ -20,13 +20,14 @@ export async function launch() {
     }
     packagePath = join(process.env.LOCALAPPDATA, 'ResearchOS', 'app-' + expectedInfo.version, executable);
   }
-  const run = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
+  const run = shared ?? createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
+  const dispose = () => { if (!shared) run.remove(); };
   const app = await _electron.launch({
-    env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
+    env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, RESEARCHOS_STORAGE_SCOPE: 'isolated', TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
     chromiumSandbox: true, timeout: 15_000,
     ...(packaged ? { executablePath: packagePath, args: [] }
       : { args: ['.'] }),
-  }).catch(error => { run.remove(); throw error; });
+  }).catch(error => { dispose(); throw error; });
   const stopped = new Promise<{ code: number | null; signal: string | null }>(done => {
     app.process().once('close', (code, signal) => done({ code, signal }));
   });
@@ -38,9 +39,9 @@ export async function launch() {
       await expect(stopped).resolves.toEqual({ code: 0, signal: null });
       inspectAfterExit?.(run.directory);
     } finally {
-      try { await app.close(); } finally { run.remove(); }
+      try { await app.close(); } finally { dispose(); }
     }
-    expect(existsSync(run.directory)).toBe(false);
+    expect(existsSync(run.directory)).toBe(!!shared);
   }
   try {
     const page = await app.firstWindow();
@@ -52,7 +53,7 @@ export async function launch() {
     await expect(page.getByLabel('Build ' + expectedInfo.revision, { exact: true })).toBeVisible();
     return { app, page, errors, close };
   } catch (error) {
-    try { await app.close(); } finally { run.remove(); }
+    try { await app.close(); } finally { dispose(); }
     throw error;
   }
 }

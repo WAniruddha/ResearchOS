@@ -72,7 +72,7 @@ it('rejects a linked directory, a multiply-linked file and an oversized sample',
 });
 
 it('denies 1,000 invalid requests through the desktop policy and keeps the normal route available', () => {
-  const info = { profile: 'R02 synthetic', version: '0.1.1', revision: 'a'.repeat(40) } as const;
+  const info = { profile: 'R03 synthetic', version: '0.1.2', revision: 'a'.repeat(40) } as const;
   const samples = new SampleAccess(fixture());
   const cases: [boolean, string, string, unknown[]][] = [
     [false, entryURL, requestSampleChannel, ['public']],

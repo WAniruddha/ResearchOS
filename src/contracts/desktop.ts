@@ -54,6 +54,7 @@ export type GrantReply = z.infer<typeof grantSchema>;
 export type InspectionReply = z.infer<typeof inspectionSchema>;
 
 export interface DesktopAPI {
+  workspace: import('./pages').WorkspaceAPI;
   getInfo(): Promise<InfoReply>;
   requestSample(name: SampleName): Promise<GrantReply>;
   inspectSample(handle: string): Promise<InspectionReply>;

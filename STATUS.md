@@ -1,6 +1,8 @@
 # Current development status
 
-**The owner approved R02 after testing the Linux desktop** at the `f1d9975510` candidate. The owner requested hosted Windows testing and authorised the merge and R03 work. The native Windows x64 workflow checks the installer, account boundary and offline firewall drill. [Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47292129737/artifacts/15819389354) · [Review evidence](evidence/R02-2026-12-04-attempt-1.md)
+**R03 is in development on `feat/R03-local-storage`.** This slice adds synthetic page storage, revision checks and backup restoration into a fresh profile.
+
+**R02 is merged and verified on `main` at `ab3f9a0537`.** The owner tested the Linux UI. Native Windows runners verified the installed app offline, its Start menu shortcut, keyboard navigation and account access. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/4) · [Post-merge checks](evidence/R02-2026-12-04-attempt-1.md#r02-merge-and-main-verification)
 
 **R01 is merged and verified on `main` at `facf2426e1`.** The owner installed Windows build `358450ea01`, reviewed the interface and confirmed effective navigation. The merged build passed Windows installation and Linux desktop regression. [R01 pull request](https://github.com/WAniruddha/ResearchOS/pull/2) · [Post-merge results](evidence/R01-2026-12-02-attempt-2.md#post-merge-verification) · [Owner-tested installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 

@@ -58,7 +58,7 @@ test('@sanity theme and locked workspace survive navigation within a session', a
   } finally { await close(); }
 });
 
-test('@security isolated renderer exposes only the read-only bridge', async () => {
+test('@security isolated renderer exposes only the named desktop and workspace methods', async () => {
   const { app, page, close } = await launch();
   try {
     const boundary = await app.evaluate(({ BrowserWindow, app }) => {
@@ -77,9 +77,10 @@ test('@security isolated renderer exposes only the read-only bridge', async () =
       expect(boundary.osSandbox).toBe(true);
     }
     expect(await page.evaluate(() => ({
-      methods: Object.keys(window.researchOS ?? {}),
+      methods: Object.keys(window.researchOS ?? {}), workspace: Object.keys(window.researchOS?.workspace ?? {}).sort(),
       hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
-    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample'], hasNode: false, hasIpc: false });
+    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace'],
+      workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
   } finally { await close(); }
 });
 

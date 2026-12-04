@@ -1,6 +1,6 @@
 # Current development status
 
-**R03 is awaiting owner review on Linux or Windows.** ResearchOS 0.1.2 at `724b427478` is open for review. Its Linux build passed the full storage and recovery suite. The Linux Applications entry **ResearchOS** opens the review build. [Six steps and pass criteria](evidence/R03-2026-12-04-attempt-1.md#what-the-owner-can-test-on-linux) · [Handoff Windows build and installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47302711766#artifacts)
+**The owner approved R03 for merge** after reviewing the Linux desktop at `724b427478`. The final smoke, sanity and packaged tests passed on that build. [Acceptance evidence](evidence/R03-2026-12-04-attempt-1.md#owner-acceptance-and-final-checks) · [Tested Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47302711766/artifacts/15825279176)
 
 **R02 is merged and verified on `main` at `ab3f9a0537`.** The owner tested the Linux UI. Native Windows runners verified the installed app offline, its Start menu shortcut, keyboard navigation and account access. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/4) · [Post-merge checks](evidence/R02-2026-12-04-attempt-1.md#r02-merge-and-main-verification)
 

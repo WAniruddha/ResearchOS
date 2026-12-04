@@ -4,7 +4,7 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 | Ticket | Branch | Base SHA | Candidate SHA | Checks | Demo | Owner | Merge SHA / main verification |
 |---|---|---|---|---|---|---|---|
 | R01 | feat/R01-desktop-foundation | 8fab077f6f1410bf5b0d529ca6376c048906df49 | 358450ea01dc59833ac5a173f873237b00b8ee7d | Windows installer and Linux desktop regression passed | Verified on Linux · owner tested installed Windows app | OWNER_APPROVED · 2026-12-02 | [facf2426e1](https://github.com/WAniruddha/ResearchOS/commit/facf2426e1249a57b8930ae73965d7c4eb72416d) · MAIN_VERIFIED |
-| R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Linux desktop verified · Windows installer ready | AWAITING_OWNER_REVIEW | — |
+| R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Owner tested Linux · native Windows runner | OWNER_APPROVED for merge after hosted checks | — |
 | R03 | feat/R03-local-storage | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R04 | feat/R04-workspace-editor | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R05 | feat/R05-pdf-library | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |

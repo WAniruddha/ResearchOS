@@ -1,6 +1,6 @@
 # Current development status
 
-**R02 is awaiting Windows owner review** at `f1d9975510` on `feat/R02-security-foundation`. Windows installed the candidate, verified the account boundary and passed the offline firewall drill. The packaged Linux desktop passed the sample and network-capture checks. [Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47292129737/artifacts/15819389354) · [Exact owner steps and pass criteria](evidence/R02-2026-12-04-attempt-1.md#windows-owner-check)
+**The owner approved R02 after testing the Linux desktop** at the `f1d9975510` candidate. The owner requested hosted Windows testing and authorised the merge and R03 work. The native Windows x64 workflow checks the installer, account boundary and offline firewall drill. [Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47292129737/artifacts/15819389354) · [Review evidence](evidence/R02-2026-12-04-attempt-1.md)
 
 **R01 is merged and verified on `main` at `facf2426e1`.** The owner installed Windows build `358450ea01`, reviewed the interface and confirmed effective navigation. The merged build passed Windows installation and Linux desktop regression. [R01 pull request](https://github.com/WAniruddha/ResearchOS/pull/2) · [Post-merge results](evidence/R01-2026-12-02-attempt-2.md#post-merge-verification) · [Owner-tested installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 

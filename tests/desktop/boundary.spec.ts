@@ -19,13 +19,20 @@ test('@security @sanity @e2e @package-boundary checks both sample outcomes witho
     await expect(page.getByText('Public sample verified (25 bytes).')).toBeVisible();
     const restrictedSample = page.getByRole('button', { name: 'Check restricted sample' });
     await restrictedSample.focus();
+    let fileChooserOpened = false;
+    page.on('filechooser', () => { fileChooserOpened = true; });
     await page.keyboard.press('Enter');
     await expect(page.getByText('Restricted sample blocked. Nothing was imported.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No papers yet' })).toBeVisible();
     await page.getByRole('button', { name: 'Sensitive, locked' }).click();
+    await expect(page.getByRole('heading', { name: 'Sensitive workspace locked' })).toBeVisible();
     await expect(page.locator('main button')).toHaveText('Return to Home');
     await expect(page.locator('main input, main textarea')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Return to Home' }).click();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Return to Home' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Home' })).toBeFocused();
+    expect(fileChooserOpened).toBe(false);
 
     const directory = await app.evaluate(({ app }) => app.getPath('userData'));
     const db = new Database(join(directory, 'fixture.sqlite'), { readonly: true, fileMustExist: true });

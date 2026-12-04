@@ -33,6 +33,18 @@ try {
   } finally { if (-not $native.HasExited) { $native.Kill() } }
   npm run test:package
   if ($LASTEXITCODE -ne 0) { throw 'Installed offline package checks failed.' }
+  $programs = [Environment]::GetFolderPath('Programs')
+  $links = @(Get-ChildItem -LiteralPath $programs -Recurse -Filter 'ResearchOS.lnk')
+  if ($links.Count -ne 1) { throw 'Expected one installed ResearchOS Start menu shortcut.' }
+  Start-Process -FilePath $links[0].FullName
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  do {
+    Start-Sleep -Milliseconds 250
+    $window = @(Get-Process -Name ResearchOS -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installed -and $_.MainWindowTitle -eq 'Home · ResearchOS' })
+  } until ($window.Count -eq 1 -or [DateTime]::UtcNow -gt $deadline)
+  if ($window.Count -ne 1) { throw 'The installed Start menu shortcut did not reopen Home offline.' }
+  if (-not $window[0].CloseMainWindow() -or -not $window[0].WaitForExit(15000) -or $window[0].ExitCode -ne 0) { throw 'The shortcut-launched app did not close cleanly.' }
+  Write-Output 'ResearchOS reopened on Home from its Windows Start menu shortcut under the outbound firewall block.'
   Write-Output 'Installed executable passed under its outbound Windows Firewall block.'
 } finally {
   Remove-NetFirewallRule -Name $rule

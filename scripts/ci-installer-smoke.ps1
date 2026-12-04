@@ -43,7 +43,16 @@ try {
     $window = @(Get-Process -Name ResearchOS -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installed -and $_.MainWindowTitle -eq 'Home · ResearchOS' })
   } until ($window.Count -eq 1 -or [DateTime]::UtcNow -gt $deadline)
   if ($window.Count -ne 1) { throw 'The installed Start menu shortcut did not reopen Home offline.' }
-  if (-not $window[0].CloseMainWindow() -or -not $window[0].WaitForExit(15000) -or $window[0].ExitCode -ne 0) { throw 'The shortcut-launched app did not close cleanly.' }
+  # Get-Process discovers an existing PID. Hold its native handle before requesting exit
+  # so Windows can still return the exit status after the last window closes.
+  $shortcutProcess = [System.Diagnostics.Process]::GetProcessById($window[0].Id)
+  try {
+    $null = $shortcutProcess.Handle
+    if (-not $shortcutProcess.CloseMainWindow()) { throw 'The shortcut-launched Home window refused the close request.' }
+    if (-not $shortcutProcess.WaitForExit(15000)) { throw 'The shortcut-launched process timed out during shutdown.' }
+    $shortcutExit = $shortcutProcess.ExitCode
+    if ($null -eq $shortcutExit -or $shortcutExit -ne 0) { throw "The shortcut-launched process returned exit status [$shortcutExit]." }
+  } finally { $shortcutProcess.Dispose() }
   Write-Output 'ResearchOS reopened on Home from its Windows Start menu shortcut under the outbound firewall block.'
   Write-Output 'Installed executable passed under its outbound Windows Firewall block.'
 } finally {

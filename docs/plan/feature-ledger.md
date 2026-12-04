@@ -4,7 +4,7 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 | Ticket | Branch | Base SHA | Candidate SHA | Checks | Demo | Owner | Merge SHA / main verification |
 |---|---|---|---|---|---|---|---|
 | R01 | feat/R01-desktop-foundation | 8fab077f6f1410bf5b0d529ca6376c048906df49 | 358450ea01dc59833ac5a173f873237b00b8ee7d | Windows installer and Linux desktop regression passed | Verified on Linux · owner tested installed Windows app | OWNER_APPROVED · 2026-12-02 | [facf2426e1](https://github.com/WAniruddha/ResearchOS/commit/facf2426e1249a57b8930ae73965d7c4eb72416d) · MAIN_VERIFIED |
-| R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | Pending | IN_PROGRESS | Pending | Pending | — |
+| R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Linux desktop verified · Windows installer ready | AWAITING_OWNER_REVIEW | — |
 | R03 | feat/R03-local-storage | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R04 | feat/R04-workspace-editor | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R05 | feat/R05-pdf-library | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
@@ -41,3 +41,5 @@ Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templ
 - 2026-12-02 · MERGED in [PR #2](https://github.com/WAniruddha/ResearchOS/pull/2). MAIN_VERIFIED at `facf2426e1249a57b8930ae73965d7c4eb72416d` after Windows installation, Linux regression and a fresh desktop launch. [Verification details](../../evidence/R01-2026-12-02-attempt-2.md#post-merge-verification)
 
 - 2026-12-04 · R02 started after the owner resumed development. [Scope and verification](../../evidence/R02-2026-12-04-attempt-1.md)
+
+- 2026-12-04 · R02 moved to AWAITING_OWNER_REVIEW at `f1d9975510`. The owner authorised the feature-branch push and Windows installer build. The installed executable passed under a Windows Firewall block, the separate-account checks passed, and the Linux packet capture observed zero application egress during the tested workflows. [Evidence and Windows owner steps](../../evidence/R02-2026-12-04-attempt-1.md)

@@ -47,7 +47,10 @@ my $outer = wait_until(sub {
     return;
 }) or BAIL_OUT('The private review display did not open');
 local $ENV{XAUTHORITY} = $authority;
-my $inner = X11::Protocol->new($display);
+my $inner = wait_until(sub {
+    return unless -S "/tmp/.X11-unix/X$number";
+    return eval { X11::Protocol->new($display) };
+}) or BAIL_OUT('The inner display did not accept authenticated connections');
 my ($size_hints) = $host->GetProperty($outer, $host->atom('WM_NORMAL_HINTS'), $host->atom('WM_SIZE_HINTS'), 0, 18, 0);
 my @hints = unpack('L*', $size_hints);
 is_deeply([@hints[5, 6]], [620, 480], 'host publishes the supported minimum size');

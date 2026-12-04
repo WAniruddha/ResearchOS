@@ -20,3 +20,9 @@ No caller-controlled filesystem paths or arbitrary SQL. Dialog grants one-use sc
 ## R02 implementation
 
 The installed desktop's top frame exposes `getInfo()`, `requestSample('public' | 'restricted')` and `inspectSample(handle)`. A public grant belongs to that window, expires after 30 seconds, and is invalidated by inspection, navigation or another selection. Inspection rechecks the directory and opened file, reads at most 65,537 bytes including an overflow check, and returns only the byte count. Restricted selection returns `RESTRICTED` before any file lookup. Invalid inputs, stale handles and unavailable operations return `DENIED`. The only sample file is generated in the disposable profile. R05 owns selecting real PDFs.
+
+## R03 workspace
+
+The normal synthetic window exposes eight named methods under `researchOS.workspace`. `listTree` returns pages, profile IDs, backup summaries and recovery status. `createPage` accepts a stable UUID, title and optional parent. `renamePage`, `movePage` and `archivePage` require the revision opened by the editor. Each write checks the active profile. `createBackup`, `restoreBackup` and `selectProfile` use managed IDs. A restore always opens a new profile. The damaged sample passes through the same validator as a real snapshot.
+
+The main process checks each sender, top frame and argument schema. Preload checks requests and replies. A stale write returns `STALE` and leaves the draft available for explicit reload and review. A failed backup integrity check returns `CORRUPT`. The renderer never receives a database path, backup file, SQL interface or arbitrary IPC method.

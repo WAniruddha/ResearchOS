@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildSchema, infoChannel, inspectSampleChannel, requestSampleChannel } from '../contracts/desktop';
+import { workspaceMethods } from '../contracts/pages';
+import { WorkspaceService } from './workspace-service';
+import { workspaceDirectory } from './storage-paths';
 import { syntheticProfile } from '../domain/workspace';
 import { runFtsProbe } from '../infra/sqlite/probe';
 import { bundledAsset, desktopRequest, entryURL } from './policy';
@@ -50,6 +53,12 @@ async function start() {
   const native = runFtsProbe(profile.directory);
   console.log('R01_NATIVE ' + JSON.stringify({ ...native, electron: process.versions.electron, node: process.versions.node }));
 
+  const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
+    app.isPackaged ? 'installed' : app.getAppPath()));
+  app.once('before-quit', event => {
+    event.preventDefault();
+    void storage.close().finally(() => app.quit());
+  });
   app.on('session-created', restrictSession);
   await app.whenReady();
   Menu.setApplicationMenu(null);
@@ -90,6 +99,13 @@ async function start() {
       const frame = event.senderFrame;
       return desktopRequest(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
         frame?.url, channel, args, info, samples);
+    });
+  }
+  for (const method of workspaceMethods) {
+    ipcMain.handle('researchos:workspace:' + method, (event, ...args: unknown[]) => {
+      const frame = event.senderFrame;
+      return storage.handle(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
+        frame?.url, method, args);
     });
   }
   await win.loadURL(entryURL);

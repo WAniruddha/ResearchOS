@@ -20,7 +20,7 @@ export function systemTempDirectory() {
   return process.platform === 'win32' ? join(userInfo().homedir, 'AppData', 'Local', 'Temp') : '/tmp';
 }
 
-export function createDesktopProfile(reviewParent: string | undefined, protectedRoots: readonly string[]) {
+export function validateReviewParent(reviewParent: string | undefined) {
   if (reviewParent !== undefined) {
     const parentName = relative(systemTempDirectory(), reviewParent);
     if (!isAbsolute(reviewParent) || !/^researchos-r02-[A-Za-z0-9]{6}$/.test(parentName)
@@ -32,6 +32,10 @@ export function createDesktopProfile(reviewParent: string | undefined, protected
       }
     }
   }
+}
+
+export function createDesktopProfile(reviewParent: string | undefined, protectedRoots: readonly string[]) {
+  validateReviewParent(reviewParent);
   return createSyntheticProfile(reviewParent ?? systemTempDirectory(), protectedRoots);
 }
 

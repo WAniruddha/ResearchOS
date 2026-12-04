@@ -1,7 +1,7 @@
 {
   "name": "researchos",
   "productName": "ResearchOS",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Offline desktop workspace for research",
   "author": "ResearchOS",
@@ -25,7 +25,7 @@
     "test:e2e": "playwright test --grep @e2e",
     "test:smoke": "playwright test --grep @smoke",
     "test:sanity": "playwright test --grep @sanity",
-    "test:stress": "playwright test --grep @stress",
+    "test:stress": "vitest run tests/stress && playwright test --grep @stress",
     "test:visual": "playwright test --grep @visual",
     "test:package": "node scripts/packaged-smoke.mjs",
     "check": "npm run lint && npm run typecheck && npm run test:unit && npm run build && npm run test:integration && npm run test:security"

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Pages } from './Pages';
 import { routes, type Route, type Theme } from '../domain/workspace';
 import type { DesktopAPI, DesktopInfo, SampleName } from '../contracts/desktop';
 
@@ -96,12 +97,12 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
         <div className="page-heading"><RouteIcon route={route} /><h1 ref={heading} tabIndex={-1}>{route}</h1></div>
         {route === 'Home' ? <section aria-label="Collections" className="collections">
           {(['Pages', 'Library'] as const).map(item => <button className="collection" key={item} onClick={() => setRoute(item)}>
-            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'No pages yet' : 'No papers yet'}</small></span>
+            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : 'No papers yet'}</small></span>
             <span className="arrow" aria-hidden="true">→</span>
           </button>)}
-        </section> : <section className="empty">
-          <h2>{route === 'Pages' ? 'No pages yet' : route === 'Library' ? 'No papers yet' : 'Sensitive workspace locked'}</h2>
-          <p>{route === 'Pages' ? 'Page editing is unavailable in this build.' : route === 'Library'
+        </section> : route === 'Pages' ? <Pages api={api?.workspace} /> : <section className="empty">
+          <h2>{route === 'Library' ? 'No papers yet' : 'Sensitive workspace locked'}</h2>
+          <p>{route === 'Library'
             ? 'Try the built-in samples to check import permissions.' : 'Restricted records cannot be opened or stored in this workspace.'}</p>
           {route === 'Library' && <SampleReview api={api} />}
           <button className="back" onClick={() => setRoute('Home')}>Return to Home</button>

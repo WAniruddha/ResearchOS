@@ -6,7 +6,7 @@ import { createSyntheticProfile, systemTempDirectory } from '../../src/main/prof
 import { bundledAsset, desktopRequest, entryURL } from '../../src/main/policy';
 import { SampleAccess } from '../../src/main/samples';
 
-const info = { profile: 'R02 synthetic', version: '0.1.1', revision: 'a'.repeat(40) } as const;
+const info = { profile: 'R03 synthetic', version: '0.1.2', revision: 'a'.repeat(40) } as const;
 
 it('omits the optional icon URL from the offline Windows installer manifest', () => {
   const require = createRequire(import.meta.url);

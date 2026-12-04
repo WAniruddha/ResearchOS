@@ -2,7 +2,31 @@ import { z } from 'zod';
 import { syntheticProfile } from '../domain/workspace';
 
 export const infoChannel = 'researchos:desktop-info';
-export const infoArgs = z.tuple([]);
+export const requestSampleChannel = 'researchos:request-sample';
+export const inspectSampleChannel = 'researchos:inspect-sample';
+export const sampleName = z.enum(['public', 'restricted']);
+export const requestSampleArgs = z.tuple([sampleName]);
+const handleSchema = z.string().length(36).pipe(z.uuidv4());
+export const inspectSampleArgs = z.tuple([handleSchema]);
+export type DesktopRequest =
+  | { channel: typeof infoChannel }
+  | { channel: typeof requestSampleChannel; name: SampleName }
+  | { channel: typeof inspectSampleChannel; handle: string };
+
+export function parseDesktopRequest(channel: string, args: unknown[]): DesktopRequest | undefined {
+  if (channel === infoChannel && args.length === 0) return { channel };
+  if (args.length !== 1 || typeof args[0] !== 'string' || args[0].length > 36) return;
+  if (channel === requestSampleChannel) {
+    const result = requestSampleArgs.safeParse(args);
+    if (result.success) return { channel, name: result.data[0] };
+  }
+  if (channel === inspectSampleChannel) {
+    const result = inspectSampleArgs.safeParse(args);
+    if (result.success) return { channel, handle: result.data[0] };
+  }
+}
+export const denied = { ok: false, code: 'DENIED' } as const;
+const denialSchema = z.strictObject({ ok: z.literal(false), code: z.literal('DENIED') });
 export const buildSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   revision: z.string().regex(/^[a-f0-9]{40}(-working\.[a-f0-9]{12})?$/),
@@ -10,11 +34,24 @@ export const buildSchema = z.strictObject({
 export const infoSchema = buildSchema.extend({ profile: z.literal(syntheticProfile) });
 export const replySchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), data: infoSchema }),
-  z.strictObject({ ok: z.literal(false), code: z.literal('DENIED') }),
+  denialSchema,
+]);
+export const grantSchema = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true), data: z.strictObject({ handle: handleSchema }) }),
+  z.strictObject({ ok: z.literal(false), code: z.enum(['DENIED', 'RESTRICTED']) }),
+]);
+export const inspectionSchema = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true), data: z.strictObject({ bytes: z.int().min(0).max(65_536) }) }),
+  denialSchema,
 ]);
 export type DesktopInfo = z.infer<typeof infoSchema>;
 export type InfoReply = z.infer<typeof replySchema>;
+export type SampleName = z.infer<typeof sampleName>;
+export type GrantReply = z.infer<typeof grantSchema>;
+export type InspectionReply = z.infer<typeof inspectionSchema>;
 
 export interface DesktopAPI {
   getInfo(): Promise<InfoReply>;
+  requestSample(name: SampleName): Promise<GrantReply>;
+  inspectSample(handle: string): Promise<InspectionReply>;
 }

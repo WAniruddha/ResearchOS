@@ -60,6 +60,8 @@ h1 { font: 500 clamp(36px, 4vw, 55px)/1.17 Georgia, "Times New Roman", serif; le
 .empty { padding-top: 24px; }
 h2 { font-weight: 600; font-size: 18px; margin: 0; }
 .empty p { margin: 6px 0 18px; }
+.sample-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample-review p[role=status] { min-height: 1.5em; color: var(--ink); }
 .back { font-size: 13px; }
 footer { min-height: 40px; border-top: 1px solid var(--line); }
 .identity { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; width: 100%; }

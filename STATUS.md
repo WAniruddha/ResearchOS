@@ -1,5 +1,7 @@
 # Current development status
 
+**R02 is in progress** on `feat/R02-security-foundation`, from accepted `main` at `71c02fc939577538ab11cf63effd818bccf47ce9`. The [R02 ticket and verification record](evidence/R02-2026-12-04-attempt-1.md) covers the synthetic review build.
+
 **R01 is merged and verified on `main` at `facf2426e1`.** The owner installed Windows build `358450ea01`, reviewed the interface and confirmed effective navigation. The merged build passed Windows installation and Linux desktop regression. [R01 pull request](https://github.com/WAniruddha/ResearchOS/pull/2) · [Post-merge results](evidence/R01-2026-12-02-attempt-2.md#post-merge-verification) · [Owner-tested installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 
 ## Session handoff · 2 December 2026

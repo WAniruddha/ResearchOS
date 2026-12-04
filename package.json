@@ -1,7 +1,7 @@
 {
   "name": "researchos",
   "productName": "ResearchOS",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Offline desktop workspace for research",
   "author": "ResearchOS",

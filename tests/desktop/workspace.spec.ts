@@ -79,7 +79,7 @@ test('@security isolated renderer exposes only the read-only bridge', async () =
     expect(await page.evaluate(() => ({
       methods: Object.keys(window.researchOS ?? {}),
       hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
-    }))).toEqual({ methods: ['getInfo'], hasNode: false, hasIpc: false });
+    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample'], hasNode: false, hasIpc: false });
   } finally { await close(); }
 });
 

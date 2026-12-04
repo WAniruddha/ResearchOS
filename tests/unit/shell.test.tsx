@@ -6,6 +6,24 @@ import { Shell } from '../../src/renderer/Shell';
 
 afterEach(cleanup);
 
+it('shows the main-process denial in Library and gives a different result if the check is unavailable', async () => {
+  const api: DesktopAPI = {
+    getInfo: async () => ({ ok: false, code: 'DENIED' }),
+    requestSample: vi.fn<DesktopAPI['requestSample']>()
+      .mockResolvedValueOnce({ ok: false, code: 'RESTRICTED' })
+      .mockRejectedValueOnce(new Error('synthetic disconnect')),
+    inspectSample: vi.fn(),
+  };
+  render(<Shell api={api} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+  const check = screen.getByRole('button', { name: 'Check restricted sample' });
+  fireEvent.click(check);
+  expect(await screen.findByText('Restricted sample blocked. Nothing was imported.')).toBeDefined();
+  fireEvent.click(check);
+  expect(await screen.findByText('Sample check unavailable. Try again.')).toBeDefined();
+  expect(api.inspectSample).not.toHaveBeenCalled();
+});
+
 it('starts on Home with an accessible workspace navigation', () => {
   render(<Shell />);
   expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeDefined();
@@ -15,12 +33,12 @@ it('starts on Home with an accessible workspace navigation', () => {
 it('recovers from an unavailable build identity through the named read-only call', async () => {
   const getInfo = vi.fn<DesktopAPI['getInfo']>()
     .mockRejectedValueOnce(new Error('synthetic disconnect'))
-    .mockResolvedValueOnce({ ok: true, data: { profile: 'R01 synthetic', revision: 'b'.repeat(40), version: '0.1.0' } });
-  render(<Shell api={{ getInfo }} />);
+    .mockResolvedValueOnce({ ok: true, data: { profile: 'R02 synthetic', revision: 'b'.repeat(40), version: '0.1.1' } });
+  render(<Shell api={{ getInfo, requestSample: vi.fn(), inspectSample: vi.fn() }} />);
   expect(screen.getByRole('status').textContent).toContain('Checking');
   expect(await screen.findByRole('alert')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('R01 synthetic')).toBeDefined();
+  expect(await screen.findByText('R02 synthetic')).toBeDefined();
   expect(getInfo).toHaveBeenCalledTimes(2);
 });
 

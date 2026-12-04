@@ -1,4 +1,12 @@
-# R01 desktop commands
+# Desktop commands
+
+## R02 review build
+
+ResearchOS 0.1.1 identifies itself as **R02 synthetic**. Every launch uses a new disposable profile. The two Library checks exercise a built-in public file and a fixed restricted classification. The file and its paths stay in the main process. The locked Sensitive page accepts no records.
+
+`npm run check` runs the IPC, path, grant-expiry, replay, restricted-marker and navigation checks, including 1,000 invalid calls in an in-memory contract harness. `npm run test:package` runs the two-launch smoke and the sample checks against the unpacked or installed executable. The hosted Windows workflow additionally tests directory permissions with a temporary second account. See the [R02 owner checklist](../evidence/R02-2026-12-04-attempt-1.md#windows-owner-check) for the offline review.
+
+## Foundation toolchain
 
 Use Git and a dedicated synthetic-only development account or VM. Run these commands in the candidate checkout. The toolchain is Node 24.23.0 LTS and its bundled npm 11.21.3. Source rebuilding needs Python 3 and a C++ toolchain. On Windows x64 use Visual Studio 2022 Build Tools with Desktop development with C++ and the Windows SDK. The Windows workflow records actual compatibility when run.
 

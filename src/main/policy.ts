@@ -1,4 +1,5 @@
-import { infoArgs, type DesktopInfo, type InfoReply } from '../contracts/desktop';
+import { denied, infoChannel, inspectSampleChannel, parseDesktopRequest, requestSampleChannel, type DesktopInfo } from '../contracts/desktop';
+import type { SampleAccess } from './samples';
 
 export const entryURL = 'researchos://desktop/';
 const assets = new Map([
@@ -11,9 +12,14 @@ export function bundledAsset(method: string, url: string) {
   return method === 'GET' ? assets.get(url) : undefined;
 }
 
-export function desktopInfo(trustedFrame: boolean, url: string | undefined, args: unknown[], info: DesktopInfo): InfoReply {
-  if (!trustedFrame || url !== entryURL || !infoArgs.safeParse(args).success) {
-    return { ok: false, code: 'DENIED' };
+export function desktopRequest(trustedFrame: boolean, url: string | undefined, channel: string, args: unknown[],
+  info: DesktopInfo, samples: SampleAccess) {
+  if (!trustedFrame || url !== entryURL) return denied;
+  const request = parseDesktopRequest(channel, args);
+  switch (request?.channel) {
+    case infoChannel: return { ok: true, data: info } as const;
+    case requestSampleChannel: return samples.request(request.name);
+    case inspectSampleChannel: return samples.inspect(request.handle);
+    default: return denied;
   }
-  return { ok: true, data: info };
 }

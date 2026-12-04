@@ -48,7 +48,7 @@ export async function launch() {
     page.on('pageerror', () => errors.push('uncaught renderer error'));
     page.on('crash', () => errors.push('renderer crash'));
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-    await expect(page.getByText('R01 synthetic', { exact: true })).toBeVisible();
+    await expect(page.getByText(syntheticProfile, { exact: true })).toBeVisible();
     await expect(page.getByLabel('Build ' + expectedInfo.revision, { exact: true })).toBeVisible();
     return { app, page, errors, close };
   } catch (error) {

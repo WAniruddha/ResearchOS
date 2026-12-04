@@ -1,9 +1,9 @@
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readSync, readdirSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { backupInfo } from '../contracts/pages';
+import { backupInfo, pageSchema } from '../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { privateDirectory, regularFile } from './storage-paths';
@@ -13,48 +13,92 @@ const manifestSchema = backupInfo.extend({
   sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.int().min(1).max(storageLimits.bytes),
   revisions: z.int().min(0).max(storageLimits.revisions),
 });
-const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-function databaseFacts(file: string) {
-  const db = new Database(file, { readonly: true, fileMustExist: true });
+function sameFile(a: BigIntStats, b: BigIntStats) {
+  return a.dev === b.dev && a.ino === b.ino && a.ctimeNs === b.ctimeNs && a.size === b.size;
+}
+function readManaged(file: string, limit: number) {
+  const entry = lstatSync(file, { bigint: true });
+  if (!entry.isFile() || entry.nlink !== 1n || entry.size > limit ||
+    (process.getuid && entry.uid !== BigInt(process.getuid()))) throw new WorkspaceFault('CORRUPT');
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
+    if (!sameFile(entry, fstatSync(fd, { bigint: true }))) throw new WorkspaceFault('CORRUPT');
+    const bytes = Buffer.alloc(Number(entry.size));
+    let offset = 0;
+    while (offset < bytes.length) {
+      const read = readSync(fd, bytes, offset, bytes.length - offset, offset);
+      if (!read) throw new WorkspaceFault('CORRUPT');
+      offset += read;
+    }
+    if (!sameFile(entry, fstatSync(fd, { bigint: true }))) throw new WorkspaceFault('CORRUPT');
+    return bytes;
+  } finally { closeSync(fd); }
+}
+
+function databaseFacts(bytes: Buffer) {
+  const db = new Database(bytes);
+  try {
+    db.pragma('query_only = ON');
     const schema = inspectVersion(db);
-    if (schema === 0 || db.pragma('integrity_check(1)', { simple: true }) !== 'ok' || db.pragma('foreign_key_check', { simple: true }) !== undefined) throw new Error('integrity');
+    if (schema === 0 || db.pragma('integrity_check(1)', { simple: true }) !== 'ok' ||
+      db.pragma('foreign_key_check', { simple: true }) !== undefined) throw new WorkspaceFault('CORRUPT');
     const pages = Number(db.prepare('SELECT count(*) FROM pages').pluck().get());
     const revisions = schema > 1 ? Number(db.prepare('SELECT count(*) FROM revisions').pluck().get()) : 0;
+    if (pages > storageLimits.pages || revisions > storageLimits.revisions) throw new WorkspaceFault('LIMIT');
+    const rows = db.prepare('SELECT id,title,parent_id AS parent,revision,sort_key AS sortKey FROM pages').all();
+    if (!rows.every(row => pageSchema.safeParse(row).success)) throw new WorkspaceFault('CORRUPT');
+    const reachable = db.prepare(`WITH RECURSIVE tree(id) AS (
+      SELECT id FROM pages WHERE parent_id IS NULL UNION SELECT p.id FROM pages p JOIN tree t ON p.parent_id=t.id
+    ) SELECT count(*) FROM tree`).pluck().get();
+    if (reachable !== pages) throw new WorkspaceFault('CORRUPT');
+    if (schema >= 2 && db.prepare(`SELECT 1 FROM pages p LEFT JOIN pages parent ON parent.id=p.parent_id
+      WHERE (p.archived_at IS NULL AND parent.archived_at IS NOT NULL)
+      OR p.revision IS NOT (SELECT max(revision) FROM revisions WHERE page_id=p.id) LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     return { schema, pages, revisions };
   } finally { db.close(); }
 }
-export function flushFile(path: string) {
+
+function flushFile(path: string) {
   const fd = openSync(path, 'r+');
   try { fsyncSync(fd); } finally { closeSync(fd); }
 }
 export async function writeSnapshot(db: Database.Database, directory: string, id: string) {
   const file = join(privateDirectory(directory), 'workspace.sqlite');
   if (regularFile(file, false)) throw new Error('Snapshot destination occupied.');
+  if (Number(db.pragma('page_count', { simple: true })) * Number(db.pragma('page_size', { simple: true })) > storageLimits.bytes) {
+    throw new WorkspaceFault('LIMIT');
+  }
   await db.backup(file);
-  const size = regularFile(file, true)!.size;
-  if (size > storageLimits.bytes) throw new WorkspaceFault('LIMIT');
+  if (regularFile(file, true)!.size > storageLimits.bytes) throw new WorkspaceFault('LIMIT');
   const copy = new Database(file, { fileMustExist: true });
   try { copy.pragma('journal_mode = DELETE'); } finally { copy.close(); }
   flushFile(file);
-  const manifest = manifestSchema.parse({ format: 1, id, created: new Date().toISOString(), file: 'workspace.sqlite',
-    bytes: regularFile(file, true)!.size, sha256: hash(file), ...databaseFacts(file) });
+  const bytes = readManaged(file, storageLimits.bytes);
+  const manifest = manifestSchema.parse({
+    format: 1, id, created: new Date().toISOString(), file: 'workspace.sqlite',
+    bytes: bytes.length, sha256: digest(bytes), ...databaseFacts(bytes)
+  });
   writeFileSync(join(directory, 'manifest.json'), JSON.stringify(manifest), { flag: 'wx', mode: 0o600, flush: true });
   return verifySnapshot(directory, id);
 }
-export function verifySnapshot(directory: string, id: string) {
+
+export function readSnapshot(directory: string, id: string) {
   try {
     privateDirectory(directory);
     if (readdirSync(directory).sort().join('|') !== 'manifest.json|workspace.sqlite') throw new Error('files');
-    const manifestFile = join(directory, 'manifest.json');
-    if (regularFile(manifestFile, true)!.size > 2048) throw new Error('manifest');
-    const manifest = manifestSchema.parse(JSON.parse(readFileSync(manifestFile, 'utf8')));
-    const file = join(directory, manifest.file);
-    if (manifest.id !== id || regularFile(file, true)!.size !== manifest.bytes || hash(file) !== manifest.sha256) throw new Error('digest');
-    const facts = databaseFacts(file);
+    const metadata = readManaged(join(directory, 'manifest.json'), 2048);
+    const manifest = manifestSchema.parse(JSON.parse(metadata.toString('utf8')));
+    const bytes = readManaged(join(directory, manifest.file), manifest.bytes);
+    if (manifest.id !== id || bytes.length !== manifest.bytes || digest(bytes) !== manifest.sha256) throw new Error('digest');
+    const facts = databaseFacts(bytes);
     if (facts.schema !== manifest.schema || facts.pages !== manifest.pages || facts.revisions !== manifest.revisions) throw new Error('counts');
-    return manifest;
+    return { manifest, bytes };
   } catch { throw new WorkspaceFault('CORRUPT'); }
+}
+
+export function verifySnapshot(directory: string, id: string) {
+  return readSnapshot(directory, id).manifest;
 }
 

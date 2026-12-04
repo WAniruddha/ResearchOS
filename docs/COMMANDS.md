@@ -1,6 +1,14 @@
 # Desktop commands
 
-## R02 review build
+## R03 storage review
+
+ResearchOS 0.1.2 displays **R03 synthetic**. Open **Pages**, enter a synthetic title, and select **Create page**. Select a page to rename, move or archive it. **Save title** acknowledges each rename. Reopen the desktop from the same launcher to see the saved pages. In **Backup and recovery**, **Create backup** takes an SQLite snapshot. **Restore to new profile** opens a separate copy. Use **Active profile** to switch back. **Check damaged sample** runs the same integrity check on a deliberately broken fixture.
+
+The installed app uses a private synthetic workspace under the OS account’s standard temporary directory. The source demo uses a separate workspace for each checkout. The selected profile, its pages and the managed snapshots persist when the app closes. The operating system can clear its temporary directory. This build is for synthetic review data. Each automated test receives a separate workspace. Chromium and sample grants still get a new disposable session on each launch.
+
+The review limits are 2,000 page records per profile, 160 characters per title, 20,000 revisions per profile, 24 backups and 24 profiles including the original. A backup database is limited to 64 MiB. Archived pages and their revisions count toward these bounds. An occupied, unsupported or corrupt profile can be recovered through another profile or a verified backup when the catalog is available. A corrupt catalog or lost temporary directory requires a fresh review workspace. Export to an external backup destination is scheduled for R10.
+
+## R02 review build (historical)
 
 ResearchOS 0.1.1 identifies itself as **R02 synthetic**. Every launch uses a new disposable profile. The two Library checks exercise a built-in public file and a fixed restricted classification. The file and its paths stay in the main process. The locked Sensitive page accepts no records.
 
@@ -22,7 +30,7 @@ npm run demo
 
 The first two commands need approved dependency access. Bootstrap downloads the pinned Electron runtime, verifies the Electron headers against the SHA-256 in the script, and recompiles SQLite. The header archive is supplied as a file to node-gyp because its streaming extractor is incompatible with the patched tar 8 API. The lockfile pins the reviewed dev-only override. npm skips the implicit host-ABI SQLite build and permits the pinned Squirrel vendor script that selects the Windows packaging tools. The application, build and desktop tests work offline after setup on the verified platform.
 
-The demo opens Home and prints `R01_NATIVE` and `R01_WINDOW_READY` with the runtime versions, synthetic fixture result, build identity, profile alias and process ID. It uses two nested disposable OS temp directories. Electron owns the inner application profile. The launcher removes the outer directory after Chromium finishes flushing preferences. Direct execution of an unpacked binary also isolates its data but can leave Chromium preference files in OS temp after exit. Every launch starts with an empty workspace. Close the review window to end the demo. On native Windows the equivalent PowerShell command is `(Get-Process -Id <R01_WINDOW_READY_PID>).CloseMainWindow()`. On Linux use `kill -TERM <R01_WINDOW_READY_PID>`.
+The demo opens Home and prints `R01_NATIVE` and `R01_WINDOW_READY` with the runtime versions, synthetic fixture result, build identity, profile alias and process ID. It uses two nested disposable OS temp directories. Electron owns the inner application profile. The launcher removes the outer directory after Chromium finishes flushing preferences. Direct execution of an unpacked binary also isolates its data but can leave Chromium preference files in OS temp after exit. In R03 the separate synthetic pages workspace reopens on each demo launch. Close the review window to end the demo. On native Windows the equivalent PowerShell command is `(Get-Process -Id <R01_WINDOW_READY_PID>).CloseMainWindow()`. On Linux use `kill -TERM <R01_WINDOW_READY_PID>`.
 
 ## Checks
 
@@ -37,9 +45,9 @@ The demo opens Home and prints `R01_NATIVE` and `R01_WINDOW_READY` with the runt
 | `npm run check` | Lint, typecheck, unit, build, integration and security in order. |
 | `npm run test:e2e` / `npm run test:sanity` | Keyboard navigation, theme switching and the locked status view in Electron. |
 | `npm run test:smoke` | Cold launch, navigate, close the window cleanly, remove the disposable profile and repeat. |
-| `npm run test:stress` | Twenty launches, four route and four theme changes per launch, source readiness timings, resource samples and child-process exit checks. Five-minute bound. |
+| `npm run test:stress` | R03 checks 1,000 pages, 500 edits, competing writes and ten verified recovery cycles. The desktop then runs twenty launches, four route and four theme changes per launch, source readiness timings, resource samples and child-process exit checks. Five-minute bound. |
 | `npm run test:visual` | Compare repeated renders, test focus and viewport bounds. Write candidate PNGs under `test-results/visual/<platform>`. Only the revision label is masked in the comparison copies. If a matching approved image exists in `tests/desktop/baselines/<platform>`, compare it byte for byte. |
-| `npm run package` / `npm run test:package` | Create the current platform's unpacked Forge app / run the two-launch smoke against that actual executable. |
+| `npm run package` / `npm run test:package` | Create the current platform's unpacked Forge app / run launch, sample and page recovery tests against that actual executable. |
 | `npm run make` | Native Windows only. Build the Squirrel installer under `out/make/squirrel.windows/x64/`. |
 | `git diff --check` | Check the candidate diff for whitespace errors. |
 

@@ -1,7 +1,7 @@
 # ResearchOS
-ResearchOS is a single-user, offline research workspace for Windows. The R01 candidate provides an Electron desktop shell with empty Home, Pages and Library views, a locked Sensitive view, and a disposable synthetic SQLite compatibility probe.
+ResearchOS is a single-user, offline research workspace for Windows. The R03 review build saves synthetic pages locally, keeps their revision history and can restore a verified backup into a separate profile. The Library includes two built-in permission checks. Sensitive remains locked.
 
-## Try the desktop foundation
+## Try the review build
 
 Use a dedicated source-only development account or VM, Git, Node 24.23.0 and the native build tools listed in [desktop commands](docs/COMMANDS.md). From the candidate checkout run:
 

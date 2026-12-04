@@ -28,6 +28,11 @@ try {
   [IO.File]::WriteAllText($managedMarker, 'synthetic profile control')
   if ([IO.File]::ReadAllText($managedMarker) -ne 'synthetic profile control') { throw 'App profile owner control failed.' }
   [IO.File]::WriteAllText((Join-Path $root 'profile-location'), $managedMarker)
+  node -e "const p=require('./dist/main/storage-paths'); const {WorkspaceService}=require('./dist/main/workspace-service'); WorkspaceService.open(p.workspaceDirectory(process.argv[1],'isolated','ci-account')).then(db=>db.close()).catch(()=>{process.exitCode=1})" $managed
+  if ($LASTEXITCODE -ne 0) { throw 'Could not create the synthetic page database.' }
+  $pageStore = Join-Path $managed 'workspace/profiles/primary/workspace.sqlite'
+  if (-not (Test-Path -LiteralPath $pageStore -PathType Leaf)) { throw 'The synthetic page database is missing.' }
+  [IO.File]::WriteAllText((Join-Path $root 'page-store-location'), $pageStore)
   [IO.File]::WriteAllText((Join-Path $protected 'marker'), 'SYNTHETIC-RESTRICTED-101')
   if ([IO.File]::ReadAllText((Join-Path $protected 'marker')) -ne 'SYNTHETIC-RESTRICTED-101') { throw 'Owner control failed.' }
 
@@ -37,8 +42,9 @@ $ErrorActionPreference = 'Stop'
 try {
   if ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'control')) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { exit 11 }
   $managedMarker = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'profile-location'))
+  $pageStore = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'page-store-location'))
 } catch { exit 11 }
-foreach ($target in @((Join-Path $PSScriptRoot 'runtime\marker'), $managedMarker)) {
+foreach ($target in @((Join-Path $PSScriptRoot 'runtime\marker'), $managedMarker, $pageStore)) {
   try {
     [void][IO.File]::ReadAllText($target)
     exit 12

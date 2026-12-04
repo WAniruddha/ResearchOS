@@ -27,7 +27,7 @@ export const pageSchema = z.strictObject({ id: uuid, title: pageTitle, parent, r
 export type Page = z.infer<typeof pageSchema>;
 export const backupInfo = z.strictObject({ id: uuid, created: z.iso.datetime(), pages: z.int().min(0).max(storageLimits.pages) });
 const stateSchema = z.strictObject({
-  profile: profileId, profiles: z.array(profileId).max(storageLimits.profiles),
+  profile: profileId, needsRecovery: z.boolean(), profiles: z.array(profileId).max(storageLimits.profiles),
   backups: z.array(backupInfo).max(storageLimits.backups),
   pages: z.array(pageSchema).max(storageLimits.pages), changed: uuid.nullable(),
 });
@@ -41,6 +41,6 @@ export const workspaceReply = z.union([
 ]);
 export type WorkspaceReply = z.infer<typeof workspaceReply>;
 export type WorkspaceAPI = {
-  [K in WorkspaceMethod]: (...args: Extract<WorkspaceRequest, {method: K}>['args']) => Promise<WorkspaceReply>;
+  [K in WorkspaceMethod]: (...args: Extract<WorkspaceRequest, { method: K }>['args']) => Promise<WorkspaceReply>;
 };
 

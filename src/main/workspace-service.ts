@@ -1,13 +1,13 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import { closeSync, constants, copyFileSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { failure, profileId, uuid, workspaceRequestSchema, type WorkspaceRequest, type WorkspaceReply, type WorkspaceState } from '../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { PageStore } from '../infra/sqlite/pages';
 import { databaseFile, privateDirectory, regularFile } from './storage-paths';
-import { flushFile, verifySnapshot, writeSnapshot } from './snapshots';
+import { readSnapshot, verifySnapshot, writeSnapshot } from './snapshots';
 import { entryURL } from './policy';
 
 function flushDirectory(path: string) {
@@ -17,11 +17,11 @@ function flushDirectory(path: string) {
 }
 
 export class WorkspaceService {
-  private pages!: PageStore;
+  private pages: PageStore | undefined;
   private active = 'primary';
   private pending: Promise<WorkspaceState> | undefined;
   private closing = false;
-  private constructor(private readonly root: string, private readonly catalog: Database.Database) {}
+  private constructor(private readonly root: string, private readonly catalog: Database.Database) { }
 
   private reserve(kind: 'profiles' | 'snapshots', id: string) {
     const base = this.base(kind);
@@ -36,15 +36,15 @@ export class WorkspaceService {
   }
   private discard(kind: 'profiles' | 'snapshots', id: string) {
     const directory = join(this.base(kind), uuid.parse(id));
-    if (lstatSync(directory, { throwIfNoEntry:false })) {
+    if (lstatSync(directory, { throwIfNoEntry: false })) {
       privateDirectory(directory);
-      rmSync(directory, { recursive:true, force:true });
+      rmSync(directory, { recursive: true, force: true });
     }
     this.finish(kind, id);
   }
   private recoverInterrupted() {
-    const rows = this.catalog.prepare('SELECT kind,id FROM unfinished').all() as {kind:string;id:string}[];
-    for (const {kind,id} of rows) {
+    const rows = this.catalog.prepare('SELECT kind,id FROM unfinished').all() as { kind: string; id: string }[];
+    for (const { kind, id } of rows) {
       if (kind !== 'profiles' && kind !== 'snapshots') throw new WorkspaceFault('CORRUPT');
       this.discard(kind, id);
     }
@@ -71,9 +71,9 @@ export class WorkspaceService {
             CREATE TABLE backups(id TEXT PRIMARY KEY NOT NULL, created TEXT NOT NULL, pages INTEGER NOT NULL);
             CREATE TABLE unfinished(kind TEXT NOT NULL CHECK(kind IN ('profiles','snapshots')), id TEXT NOT NULL, PRIMARY KEY(kind,id));
             INSERT INTO profiles VALUES('primary'); INSERT INTO choice VALUES(1,'primary');`);
-          const profiles = privateDirectory(join(root,'profiles'), true);
-          privateDirectory(join(root,'snapshots'), true);
-          const primary = privateDirectory(join(profiles,'primary'), true);
+          const profiles = privateDirectory(join(root, 'profiles'), true);
+          privateDirectory(join(root, 'snapshots'), true);
+          const primary = privateDirectory(join(profiles, 'primary'), true);
           const file = databaseFile(primary, 'workspace.sqlite', false);
           const initializedFile = regularFile(file, false);
           service.pages = new PageStore(file, !!initializedFile && initializedFile.size > 0);
@@ -83,28 +83,31 @@ export class WorkspaceService {
       } else {
         service.recoverInterrupted();
         service.active = profileId.parse(catalog.prepare('SELECT profile FROM choice WHERE slot=1').pluck().get());
-        service.pages = await service.openPages(service.active);
+        try { service.pages = await service.openPages(service.active); }
+        catch { /* The independent catalog can still restore a verified snapshot or open another profile. */ }
       }
       return service;
     } catch (error) { service.pages?.close(); catalog.close(); throw error; }
   }
 
   private base(kind: 'profiles' | 'snapshots') { return privateDirectory(join(privateDirectory(this.root), kind)); }
-  private async openPages(id: string) {
+  private async openPages(id: string, verifiedSource = false) {
     const directory = privateDirectory(join(this.base('profiles'), profileId.parse(id)));
-    const file = databaseFile(directory,'workspace.sqlite',true);
+    const file = databaseFile(directory, 'workspace.sqlite', true);
     const previous = new Database(file, { readonly: true, fileMustExist: true });
     try {
       const version = inspectVersion(previous);
       if (version === 0) throw new WorkspaceFault('CORRUPT');
-      if (version < schemaVersion) await this.backup(previous);
+      if (version < schemaVersion && !verifiedSource) await this.backup(previous);
     } finally { previous.close(); }
     return new PageStore(file, true);
   }
   private state(changed: string | null = null): WorkspaceState {
-    return { profile: this.active, changed, pages: this.pages.list(),
+    return {
+      profile: this.active, needsRecovery: !this.pages, changed, pages: this.pages?.list() ?? [],
       profiles: this.catalog.prepare('SELECT id FROM profiles ORDER BY rowid').pluck().all() as string[],
-      backups: this.catalog.prepare('SELECT id,created,pages FROM backups ORDER BY rowid').all() as WorkspaceState['backups'] };
+      backups: this.catalog.prepare('SELECT id,created,pages FROM backups ORDER BY rowid').all() as WorkspaceState['backups']
+    };
   }
   private async backup(db: Database.Database) {
     const base = this.base('snapshots');
@@ -112,42 +115,44 @@ export class WorkspaceService {
     const id = randomUUID();
     const directory = this.reserve('snapshots', id);
     try {
-      const manifest = await writeSnapshot(db,directory,id);
+      const manifest = await writeSnapshot(db, directory, id);
       flushDirectory(directory);
       flushDirectory(base);
       this.catalog.transaction(() => {
-        this.catalog.prepare('INSERT INTO backups VALUES(?,?,?)').run(id,manifest.created,manifest.pages);
+        this.catalog.prepare('INSERT INTO backups VALUES(?,?,?)').run(id, manifest.created, manifest.pages);
         this.finish('snapshots', id);
       }).immediate();
     } catch (error) { this.discard('snapshots', id); throw error; }
   }
   private damagedSample() {
-    const directory = mkdtempSync(join(this.base('snapshots'), 'sample-'));
+    const id = randomUUID();
+    const directory = this.reserve('snapshots', id);
     try {
-      const id = randomUUID();
-      writeFileSync(join(directory,'workspace.sqlite'), 'damaged', { flag:'wx', mode:0o600 });
-      const manifest = { format:1, schema:schemaVersion, file:'workspace.sqlite', id, created:new Date().toISOString(),
-        bytes:7, sha256:'0'.repeat(64), pages:0, revisions:0 };
-      writeFileSync(join(directory,'manifest.json'), JSON.stringify(manifest), { flag:'wx', mode:0o600 });
-      verifySnapshot(directory,id);
-    } finally { rmSync(directory,{ recursive:true,force:true }); }
+      writeFileSync(join(directory, 'workspace.sqlite'), 'damaged', { flag: 'wx', mode: 0o600 });
+      const manifest = {
+        format: 1, schema: schemaVersion, file: 'workspace.sqlite', id, created: new Date().toISOString(),
+        bytes: 7, sha256: '0'.repeat(64), pages: 0, revisions: 0
+      };
+      writeFileSync(join(directory, 'manifest.json'), JSON.stringify(manifest), { flag: 'wx', mode: 0o600 });
+      verifySnapshot(directory, id);
+    } finally { this.discard('snapshots', id); }
   }
   private async restore(snapshot: string) {
     if (snapshot === 'damaged-sample') return this.damagedSample();
     if (!this.catalog.prepare('SELECT 1 FROM backups WHERE id=?').get(snapshot)) throw new WorkspaceFault('DENIED');
     const source = join(this.base('snapshots'), uuid.parse(snapshot));
-    verifySnapshot(source,snapshot);
+    const verified = readSnapshot(source, snapshot);
     const base = this.base('profiles');
     if (readdirSync(base).length >= storageLimits.profiles) throw new WorkspaceFault('LIMIT');
     const id = randomUUID();
     const fresh = this.reserve('profiles', id);
     let replacement: PageStore | undefined;
     try {
-      for (const name of ['manifest.json','workspace.sqlite']) copyFileSync(join(source,name),join(fresh,name),constants.COPYFILE_EXCL);
-      verifySnapshot(fresh,snapshot);
-      flushFile(join(fresh,'workspace.sqlite'));
-      unlinkSync(join(fresh,'manifest.json'));
-      replacement = await this.openPages(id);
+      writeFileSync(join(fresh, 'workspace.sqlite'), verified.bytes, { flag: 'wx', mode: 0o600, flush: true });
+      writeFileSync(join(fresh, 'manifest.json'), JSON.stringify(verified.manifest), { flag: 'wx', mode: 0o600, flush: true });
+      verifySnapshot(fresh, snapshot);
+      unlinkSync(join(fresh, 'manifest.json'));
+      replacement = await this.openPages(id, true);
       flushDirectory(fresh);
       flushDirectory(base);
       this.catalog.transaction(() => {
@@ -156,36 +161,56 @@ export class WorkspaceService {
         this.finish('profiles', id);
       }).immediate();
     } catch (error) { replacement?.close(); this.discard('profiles', id); throw error; }
-    this.activate(id,replacement);
+    this.activate(id, replacement);
   }
   private activate(id: string, next: PageStore) {
     const old = this.pages;
     this.pages = next;
     this.active = id;
-    old.close();
+    old?.close();
   }
   private async select(id: string) {
-    if (id === this.active) return;
+    if (id === this.active && this.pages) return;
     if (!this.catalog.prepare('SELECT 1 FROM profiles WHERE id=?').get(id)) throw new WorkspaceFault('DENIED');
     const next = await this.openPages(id);
     try { this.catalog.prepare('UPDATE choice SET profile=? WHERE slot=1').run(id); }
     catch (error) { next.close(); throw error; }
-    this.activate(id,next);
+    this.activate(id, next);
   }
   private async execute(request: WorkspaceRequest) {
-    databaseFile(this.root,'catalog.sqlite',true);
-    databaseFile(join(this.base('profiles'),this.active),'workspace.sqlite',true);
+    databaseFile(this.root, 'catalog.sqlite', true);
+    if (this.pages) {
+      try { databaseFile(join(this.base('profiles'), this.active), 'workspace.sqlite', true); this.pages.checkIdentity(); }
+      catch { this.pages.close(); this.pages = undefined; }
+    }
     if (request.method === 'listTree') return this.state();
     const [arg] = request.args;
     if ((typeof arg === 'string' ? arg : arg.profile) !== this.active) throw new WorkspaceFault('STALE');
+    if (request.method === 'restoreBackup') { await this.restore(request.args[1]); return this.state(); }
+    if (request.method === 'selectProfile') { await this.select(request.args[1]); return this.state(); }
+    if (!this.pages) throw new WorkspaceFault('UNAVAILABLE');
     switch (request.method) {
-      case 'createPage': { const p=request.args[0]; this.pages.create(p.id,p.title,p.parent); return this.state(p.id); }
-      case 'renamePage': { const p=request.args[0]; this.pages.rename(p.id,p.revision,p.title); return this.state(p.id); }
-      case 'movePage': { const p=request.args[0]; this.pages.move(p.id,p.revision,p.parent); return this.state(p.id); }
-      case 'archivePage': { const p=request.args[0]; this.pages.archive(p.id,p.revision); break; }
+      case 'createPage': {
+        const page = request.args[0];
+        this.pages.create(page.id, page.title, page.parent);
+        return this.state(page.id);
+      }
+      case 'renamePage': {
+        const page = request.args[0];
+        this.pages.rename(page.id, page.revision, page.title);
+        return this.state(page.id);
+      }
+      case 'movePage': {
+        const page = request.args[0];
+        this.pages.move(page.id, page.revision, page.parent);
+        return this.state(page.id);
+      }
+      case 'archivePage': {
+        const page = request.args[0];
+        this.pages.archive(page.id, page.revision);
+        break;
+      }
       case 'createBackup': await this.backup(this.pages.db); break;
-      case 'restoreBackup': await this.restore(request.args[1]); break;
-      case 'selectProfile': await this.select(request.args[1]); break;
     }
     return this.state();
   }
@@ -205,7 +230,7 @@ export class WorkspaceService {
     this.closing = true;
     try { await this.pending; }
     catch { /* A failed request already has a sanitized response. */ }
-    finally { if (this.catalog.open) { this.pages.close(); this.catalog.close(); } }
+    finally { if (this.catalog.open) { this.pages?.close(); this.catalog.close(); } }
   }
 }
 

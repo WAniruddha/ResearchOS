@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { lstatSync, type BigIntStats } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { pageTitle, uuid, type Page } from '../../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../../domain/pages';
@@ -6,14 +7,21 @@ import { inspectVersion, migrate } from './migrations';
 
 export class PageStore {
   readonly db: Database.Database;
-  constructor(file: string, existing = false) {
+  private readonly identity?: BigIntStats;
+  constructor(private readonly file: string, existing = false) {
     this.db = new Database(file, { fileMustExist: existing, timeout: 2000 });
     try {
+      if (file !== ':memory:') this.identity = lstatSync(file, { bigint: true });
       if (existing && inspectVersion(this.db) === 0) throw new WorkspaceFault('CORRUPT');
       migrate(this.db);
       this.db.pragma('journal_mode = WAL');
       this.db.pragma('synchronous = FULL');
     } catch (error) { this.db.close(); throw error; }
+  }
+  checkIdentity() {
+    if (!this.identity) return;
+    const current = lstatSync(this.file, { bigint: true });
+    if (!current.isFile() || current.dev !== this.identity.dev || current.ino !== this.identity.ino) throw new WorkspaceFault('UNAVAILABLE');
   }
   close() { this.db.close(); }
   list(): Page[] {
@@ -37,7 +45,7 @@ export class PageStore {
     uuid.parse(id);
     this.db.transaction(() => {
       const known = this.db.prepare('SELECT title,parent_id,revision,archived_at FROM pages WHERE id=?').get(id) as
-        {title:string;parent_id:string|null;revision:number;archived_at:string|null} | undefined;
+        { title: string; parent_id: string | null; revision: number; archived_at: string | null } | undefined;
       if (known) {
         if (known.title === title && known.parent_id === parent && known.revision === 1 && known.archived_at === null) return;
         throw new WorkspaceFault('STALE');
@@ -61,16 +69,16 @@ export class PageStore {
   }
   rename(id: string, revision: number, title: string) {
     const validated = pageTitle.parse(title);
-    this.change(id, revision, () => { this.db.prepare('UPDATE pages SET title=? WHERE id=?').run(validated,id); });
+    this.change(id, revision, () => { this.db.prepare('UPDATE pages SET title=? WHERE id=?').run(validated, id); });
   }
   move(id: string, revision: number, parent: string | null) {
     this.change(id, revision, () => {
       this.checkParent(parent);
       const cycle = this.db.prepare(`WITH RECURSIVE ancestors(id) AS (
         SELECT ? UNION SELECT p.parent_id FROM pages p JOIN ancestors a ON p.id=a.id WHERE p.parent_id IS NOT NULL
-      ) SELECT 1 FROM ancestors WHERE id=?`).get(parent,id);
+      ) SELECT 1 FROM ancestors WHERE id=?`).get(parent, id);
       if (cycle) throw new WorkspaceFault('CYCLE');
-      this.db.prepare('UPDATE pages SET parent_id=?,sort_key=? WHERE id=?').run(parent,this.position(parent),id);
+      this.db.prepare('UPDATE pages SET parent_id=?,sort_key=? WHERE id=?').run(parent, this.position(parent), id);
     });
   }
   archive(id: string, revision: number) {

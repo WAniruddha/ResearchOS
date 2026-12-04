@@ -20,3 +20,16 @@ it('preserves a committed rename and its identity across actual database connect
   } finally { run.remove(); }
 });
 
+
+it('replays a matching create once and treats punctuation in a title as ordinary text', () => {
+  const store = new PageStore(':memory:');
+  try {
+    const id = randomUUID();
+    const title = "Synthetic O'Brien · SELECT (draft)";
+    store.create(id, title, null);
+    store.create(id, title, null);
+    expect(() => store.create(id, 'Different page', null)).toThrow('changed');
+    expect(store.list()).toEqual([{ id, title, parent: null, revision: 1, sortKey: 0 }]);
+    expect(store.db.prepare('SELECT count(*) FROM revisions').pluck().get()).toBe(1);
+  } finally { store.close(); }
+});

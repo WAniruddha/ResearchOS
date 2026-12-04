@@ -23,7 +23,7 @@ export const migrations = [
 export const schemaVersion = migrations.length;
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');
 const layout = (db: Database.Database) =>
-  JSON.stringify(db.prepare("SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all());
+  JSON.stringify(db.prepare("SELECT type,name,sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name").all());
 const expectedLayouts = new Map<number, string>();
 
 export function inspectVersion(db: Database.Database): number {
@@ -43,8 +43,8 @@ export function inspectVersion(db: Database.Database): number {
     } finally { reference.close(); }
   }
   if (layout(db) !== expectedLayouts.get(version)) throw new WorkspaceFault('CORRUPT');
-  const entries = db.prepare('SELECT version,checksum FROM schema_migrations ORDER BY version').all() as {version:number; checksum:string}[];
-  if (entries.length !== version || entries.some((row, i) => row.version !== i+1 || row.checksum !== checksum(migrations[i]!))) {
+  const entries = db.prepare('SELECT version,checksum FROM schema_migrations ORDER BY version').all() as { version: number; checksum: string }[];
+  if (entries.length !== version || entries.some((row, i) => row.version !== i + 1 || row.checksum !== checksum(migrations[i]!))) {
     throw new WorkspaceFault('CORRUPT');
   }
   return version;
@@ -58,9 +58,9 @@ export function migrate(db: Database.Database, target: number = schemaVersion) {
     for (let i = version; i < target; i++) {
       const sql = migrations[i]!;
       db.exec(sql);
-      db.prepare('INSERT INTO schema_migrations VALUES(?,?,?)').run(i+1, checksum(sql), new Date().toISOString());
+      db.prepare('INSERT INTO schema_migrations VALUES(?,?,?)').run(i + 1, checksum(sql), new Date().toISOString());
       db.pragma('application_id = ' + applicationId);
-      db.pragma('user_version = ' + (i+1));
+      db.pragma('user_version = ' + (i + 1));
     }
   }).immediate();
 }

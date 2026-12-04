@@ -48,9 +48,9 @@ test('@e2e @sanity broken links and stale saves preserve the draft until the own
       const state = await api.workspace.listTree();
       if (!state.ok) throw new Error('Missing fixture');
       const page = state.data.pages.find(p => p.title === 'Field notebook')!;
-      const saved = await api.editor!.save({        
+      const saved = await api.editor!.save({
 id: page.id, profile: state.data.profile, revision: page.revision,
-        blocks: [{ id: crypto.randomUUID(), kind: 'paragraph', runs: [{ text: 'Competing version' }] }]      
+        blocks: [{ id: crypto.randomUUID(), kind: 'paragraph', runs: [{ text: 'Competing version' }] }]
 });
       if (!saved.ok) throw new Error('Missing competing revision');
     });

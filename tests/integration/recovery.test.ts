@@ -231,6 +231,8 @@ it('upgrades a legacy preference-free catalogue and refuses a table with an unkn
     try {
       expect(upgraded.handleEditor(true,entryURL,'setTheme',[{theme:'dark'}])).toMatchObject({data:{theme:'dark'}});
     } finally {await upgraded.close();}
+    const preview=new Database(file);
+    try {preview.pragma('user_version=0');} finally {preview.close();}
     const current=await WorkspaceService.open(root);
     try {expect(current.handleEditor(true,entryURL,'preferences',[{}])).toMatchObject({data:{theme:'dark'}});}
     finally {await current.close();}

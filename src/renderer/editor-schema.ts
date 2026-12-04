@@ -3,7 +3,7 @@ import { closeHistory, history, redo, undo } from '@tiptap/pm/history';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { uuid } from '../contracts/pages';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
-import type { Node as PMNode, DOMOutputSpec } from '@tiptap/pm/model';
+import { Fragment, Slice, type Node as PMNode, type DOMOutputSpec } from '@tiptap/pm/model';
 import katex from 'katex';
 import { type Block, type Run } from '../domain/document';
 
@@ -188,6 +188,17 @@ export function extensions(title: (id: string) => string | undefined, open: (id:
       priority: 110,
       addProseMirrorPlugins: () => [history(), new Plugin({
         props: {
+          transformPasted(slice, view) {
+            const normalLinks = (fragment: Fragment): Fragment => {
+              const nodes: PMNode[] = [];
+              fragment.forEach(node => {
+                if (node.type.name === 'pageLink' && !title(node.attrs.page)) nodes.push(view.state.schema.text('Broken link'));
+                else nodes.push(node.isLeaf ? node : node.copy(normalLinks(node.content)));
+              });
+              return Fragment.fromArray(nodes);
+            };
+            return new Slice(normalLinks(slice.content), slice.openStart, slice.openEnd);
+          },
           decorations(state) {
             const ordered: Decoration[] = [];
             let number = 0;

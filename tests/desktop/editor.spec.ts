@@ -122,3 +122,34 @@ test('@e2e moving a linked sentence through the editor clipboard keeps its page 
     await expect(page.getByRole('region', { name: 'Backlinks' }).getByRole('button', { name: 'Field notebook' })).toBeVisible();
   } finally { await close(); }
 });
+
+test('@e2e keyboard-selected slash choices and pasted missing page links remain editable', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    const trigger = page.getByRole('button', { name: 'Insert block' });
+    await trigger.click(); await page.keyboard.press('Escape'); await expect(trigger).toBeFocused();
+    await trigger.click(); await page.keyboard.press('Tab'); await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'Heading', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    const body = page.getByRole('textbox', { name: 'Page body' });
+    await page.keyboard.type('New heading');
+    await expect(body.getByRole('heading', { name: 'New heading' })).toBeVisible();
+    const unknown = '20000000-0000-4000-8000-000000000009';
+    await body.evaluate((el, target) => {
+      const data = new DataTransfer();
+      data.setData('text/html', '<p>Across profiles <span data-workspace-link="'+target+'">Foreign title</span></p>');
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData:data, bubbles:true, cancelable:true }));
+    }, unknown);
+    await expect(body).toContainText('Across profiles Broken link');
+    await expect(page.getByLabel('Save state')).toHaveText('Saved');
+    const saved = await page.evaluate(async () => {
+      const api=window.researchOS!;
+      const tree=await api.workspace.listTree();
+      if (!tree.ok) throw new Error('Missing fixture');
+      return api.editor!.read({profile:tree.data.profile,id:tree.data.pages.find(p=>p.title==='Field notebook')!.id});
+    });
+    expect(saved.ok).toBe(true);
+    expect(JSON.stringify(saved)).not.toContain(unknown);
+    expect(JSON.stringify(saved)).not.toContain('Foreign title');
+  } finally { await close(); }
+});

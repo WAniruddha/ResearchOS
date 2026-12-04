@@ -20,7 +20,12 @@ function BlockMenu({ select, close }: { select: (kind: Block['kind']) => void; c
   return <div role="dialog" aria-label="Insert block" className="block-menu" onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); close(); }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault(); setIndex(i => (i + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % (choices.length || 1));
+      event.preventDefault();
+      const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % (choices.length || 1);
+      setIndex(next);
+      if (choices[next] && event.target instanceof HTMLButtonElement) {
+        event.currentTarget.querySelector<HTMLElement>('#block-choice-' + choices[next])?.focus();
+      }
     }
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement && choices[index]) { event.preventDefault(); select(choices[index]); }
   }}>
@@ -35,6 +40,7 @@ function EditorSession(props: Props & { document: EditorDocument }) {
   const { api, profile, id, pages, flush, document: initial } = props;
   const latest = useRef(props);
   useLayoutEffect(() => { latest.current = props; });
+  const panel = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<Editor | null>(null);
   const writer = useRef<DraftSave | null>(null);
@@ -94,6 +100,8 @@ function EditorSession(props: Props & { document: EditorDocument }) {
   async function saveCopy() {
     if (!editor || copying.current) return;
     copying.current = true;
+    const section = panel.current;
+    if (section) section.inert = true;
     editor.setEditable(false, false);
     try {
       const title = (pages.find(p => p.id === id)?.title ?? 'Page').slice(0, 145) + ' (recovered)';
@@ -103,11 +111,11 @@ function EditorSession(props: Props & { document: EditorDocument }) {
       };
       const reply = await api.copy({ profile, ...copy });
       if (reply.ok) props.recover(copy.id); else setMessage(reply.message);
-    } finally { copying.current = false; if (!editor.isDestroyed) editor.setEditable(true, false); }
+    } finally { if (section) section.inert = false; copying.current = false; if (!editor.isDestroyed) editor.setEditable(true, false); }
   }
   const toggle = (mark: string) => editor?.chain().focus().toggleMark(mark).run();
   const closeMenu = () => { setMenu(false); if (toolbarMenu.current) menuTrigger.current?.focus(); else editor?.view.focus(); };
-  return <section className="document" aria-label="Page editor">
+  return <section ref={panel} className="document" aria-label="Page editor">
     <div className="editor-bar"><div role="group" aria-label="Text formatting">
       <button type="button" aria-label="Bold" onClick={() => toggle('bold')}><b>B</b></button>
       <button type="button" aria-label="Italic" onClick={() => toggle('italic')}><i>I</i></button>

@@ -9,8 +9,8 @@ export function migrateCatalog(db: Database.Database) {
     const version = db.pragma('user_version', { simple: true });
     const existing = db.prepare("SELECT sql FROM sqlite_schema WHERE name='preferences'").pluck().get();
     if (version === 1 && existing === preferences) return;
-    if (version !== 0 || existing !== undefined) throw new WorkspaceFault('CORRUPT');
-    db.exec(preferences);
+    if (version !== 0 || (existing !== undefined && existing !== preferences)) throw new WorkspaceFault('CORRUPT');
+    if (existing === undefined) db.exec(preferences);
     db.pragma('user_version = 1');
   }).immediate();
 }

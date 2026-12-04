@@ -18,14 +18,14 @@ for (const scale of [1, 1.25, 1.5]) {
         const api = window.researchOS!;
         const id = crypto.randomUUID();
         await api.workspace.createPage({ profile: 'primary', id, parent: null, title: 'Long quartz notebook' });
-        const result = await api.editor!.save({          
+        const result = await api.editor!.save({
 profile: 'primary', id, revision: 1, blocks: [
             { id: crypto.randomUUID(), kind: 'table', rows: [['Angle', 'Reading'], ['30°', '0.875']] },
-            ...Array.from({ length: 48 }, (_, i) => ({              
+            ...Array.from({ length: 48 }, (_, i) => ({
 id: crypto.randomUUID(), kind: 'paragraph' as const,
-              runs: [{ text: 'Synthetic observation ' + (i + 1) + ' · ' + 'quartz '.repeat(12) }]            
+              runs: [{ text: 'Synthetic observation ' + (i + 1) + ' · ' + 'quartz '.repeat(12) }]
 })),
-          ]        
+          ]
 });
         if (!result.ok) throw new Error(result.code);
         return id;

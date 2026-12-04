@@ -16,3 +16,7 @@ Only named contextBridge methods; no exposed ipcRenderer, eval, generic query, s
 | ai (P1) | searchEligible, answerEligible (no arbitrary URL or model tool), cancel |
 
 No caller-controlled filesystem paths or arbitrary SQL. Dialog grants one-use scoped handles with expiry, main rechecks symlink/size. PDF bytes transferred with bounded ranges; never render remote pages. Export opens explicit dialog, no auto-upload. Prevent normal renderer from claiming restricted authorization. Test unknown channel, wrong sender, malformed payload, invalid UUID, oversize, stale revision, path escape and disabled-sensitive calls.
+
+## R02 implementation
+
+The installed desktop's top frame exposes `getInfo()`, `requestSample('public' | 'restricted')` and `inspectSample(handle)`. A public grant belongs to that window, expires after 30 seconds, and is invalidated by inspection, navigation or another selection. Inspection rechecks the directory and opened file, reads at most 65,537 bytes including an overflow check, and returns only the byte count. Restricted selection returns `RESTRICTED` before any file lookup. Invalid inputs, stale handles and unavailable operations return `DENIED`. The only sample file is generated in the disposable profile. R05 owns selecting real PDFs.

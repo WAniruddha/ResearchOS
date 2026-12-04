@@ -1,12 +1,11 @@
 import Database from 'better-sqlite3';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { runFtsProbe } from '../../src/infra/sqlite/probe';
-import { createSyntheticProfile } from '../../src/main/profile';
+import { createSyntheticProfile, systemTempDirectory } from '../../src/main/profile';
 
 it('reopens a disk-backed FTS5 table, with all three synthetic rows intact', () => {
-  const profile = createSyntheticProfile(tmpdir(), [process.cwd()]);
+  const profile = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
   try {
     expect(runFtsProbe(profile.directory).matches).toEqual([101, 103]);
     const reader = new Database(join(profile.directory, 'fixture.sqlite'), { readonly: true });

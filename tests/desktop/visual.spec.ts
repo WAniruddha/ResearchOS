@@ -46,12 +46,19 @@ test('@visual keyboard-accessible empty, locked, loading and error states', asyn
       await page.getByRole('navigation').getByRole('button', { name: route, exact: route !== 'Sensitive' }).click();
       await expect(page.getByRole('heading', { level: 1, name: route })).toBeFocused();
       await page.screenshot({ path: join(dir, route.toLowerCase() + '.png') });
+      if (route === 'Library') {
+        const sample = page.getByRole('button', { name: 'Check restricted sample' });
+        await sample.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByText('Restricted sample blocked. Nothing was imported.')).toBeVisible();
+        await page.screenshot({ path: join(dir, 'restricted-sample.png') });
+      }
     }
     // Hold the one read-only mock response in the test process to make each state observable.
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('researchos:desktop-info');
       ipcMain.handle('researchos:desktop-info', () => new Promise(resolve => {
-        ipcMain.once('r01-test-deny', () => resolve({ ok: false, code: 'DENIED' }));
+        ipcMain.once('r01-test-deny', () => resolve({ ok: false, code: 'DENIED', message: 'Operation unavailable.' }));
       }));
     });
     await page.reload();

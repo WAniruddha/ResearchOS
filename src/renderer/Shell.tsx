@@ -1,9 +1,40 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { routes, type Route, type Theme } from '../domain/workspace';
-import type { DesktopAPI, DesktopInfo } from '../contracts/desktop';
+import type { DesktopAPI, DesktopInfo, SampleName } from '../contracts/desktop';
 
 function RouteIcon({ route }: { route: Route }) {
   return <span aria-hidden="true" className={'route-icon icon-' + route.toLowerCase()} />;
+}
+
+function SampleReview({ api }: { api: DesktopAPI | undefined }) {
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(false);
+  async function check(name: SampleName) {
+    setPending(true);
+    setMessage('Checking sample…');
+    let result = 'Sample check unavailable. Try again.';
+    try {
+      const grant = await api?.requestSample(name);
+      if (grant?.ok && name === 'public') {
+        const receipt = await api?.inspectSample(grant.data.handle);
+        if (receipt?.ok) result = 'Public sample verified (' + receipt.data.bytes + ' bytes).';
+      } else if (grant?.ok === false && grant.code === 'RESTRICTED' && name === 'restricted') {
+        result = grant.message;
+      }
+    } catch {
+      // A lost desktop connection must be shown as unavailable, never as a policy decision.
+    } finally {
+      setMessage(result);
+      setPending(false);
+    }
+  }
+  return <div className="sample-review">
+    <div className="sample-actions">
+      <button className="back" disabled={pending} onClick={() => void check('public')}>Check public sample</button>
+      <button className="back" disabled={pending} onClick={() => void check('restricted')}>Check restricted sample</button>
+    </div>
+    <p role="status">{message}</p>
+  </div>;
 }
 
 function BuildStatus({ api }: { api: DesktopAPI | undefined }) {
@@ -71,7 +102,8 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
         </section> : <section className="empty">
           <h2>{route === 'Pages' ? 'No pages yet' : route === 'Library' ? 'No papers yet' : 'Sensitive workspace locked'}</h2>
           <p>{route === 'Pages' ? 'Page editing is unavailable in this build.' : route === 'Library'
-            ? 'Paper import is unavailable in this build.' : 'Restricted records cannot be opened or stored in this workspace.'}</p>
+            ? 'Try the built-in samples to check import permissions.' : 'Restricted records cannot be opened or stored in this workspace.'}</p>
+          {route === 'Library' && <SampleReview api={api} />}
           <button className="back" onClick={() => setRoute('Home')}>Return to Home</button>
         </section>}
       </main>

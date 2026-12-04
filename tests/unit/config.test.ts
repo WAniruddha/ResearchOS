@@ -1,13 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { replySchema } from '../../src/contracts/desktop';
-import { createSyntheticProfile } from '../../src/main/profile';
-import { bundledAsset, desktopInfo, entryURL } from '../../src/main/policy';
+import { infoChannel, replySchema } from '../../src/contracts/desktop';
+import { createSyntheticProfile, systemTempDirectory } from '../../src/main/profile';
+import { bundledAsset, desktopRequest, entryURL } from '../../src/main/policy';
+import { SampleAccess } from '../../src/main/samples';
 
-const info = { profile: 'R01 synthetic', version: '0.1.0', revision: 'a'.repeat(40) } as const;
+const info = { profile: 'R02 synthetic', version: '0.1.1', revision: 'a'.repeat(40) } as const;
 
 it('omits the optional icon URL from the offline Windows installer manifest', () => {
   const require = createRequire(import.meta.url);
@@ -19,11 +18,14 @@ it('omits the optional icon URL from the offline Windows installer manifest', ()
 
 describe('read-only desktop boundary', () => {
   it('accepts exactly the bundled top frame and an empty argument list', () => {
-    expect(desktopInfo(true, entryURL, [], info)).toEqual({ ok: true, data: info });
-    expect(desktopInfo(false, entryURL, [], info)).toEqual({ ok: false, code: 'DENIED' });
-    expect(desktopInfo(true, entryURL + 'frame', [], info).ok).toBe(false);
-    expect(desktopInfo(true, undefined, [], info).ok).toBe(false);
-    expect(desktopInfo(true, entryURL, ['unexpected'], info).ok).toBe(false);
+    const samples = new SampleAccess('unused');
+    const getInfo = (trusted: boolean, url: string | undefined, args: unknown[]) =>
+      desktopRequest(trusted, url, infoChannel, args, info, samples);
+    expect(getInfo(true, entryURL, [])).toEqual({ ok: true, data: info });
+    expect(getInfo(false, entryURL, [])).toEqual({ ok: false, code: 'DENIED', message: 'Operation unavailable.' });
+    expect(getInfo(true, entryURL + 'frame', []).ok).toBe(false);
+    expect(getInfo(true, undefined, []).ok).toBe(false);
+    expect(getInfo(true, entryURL, ['unexpected']).ok).toBe(false);
   });
   it('accepts only expected identity fields and the synthetic profile', () => {
     expect(replySchema.safeParse({ ok: true, data: info }).success).toBe(true);
@@ -42,7 +44,8 @@ describe('read-only desktop boundary', () => {
 });
 
 it('allocates unique disposable directories and refuses a root inside the project', () => {
-  const base = mkdtempSync(join(tmpdir(), 'r01-unit-'));
+  const outer = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
+  const base = outer.directory;
   try {
     expect(() => createSyntheticProfile(base, [base])).toThrow('external temporary directory');
     const first = createSyntheticProfile(base, []);
@@ -53,5 +56,5 @@ it('allocates unique disposable directories and refuses a root inside the projec
     expect(existsSync(first.directory)).toBe(false);
     expect(existsSync(second.directory)).toBe(true);
     second.remove();
-  } finally { rmSync(base, { recursive: true, force: true }); }
+  } finally { outer.remove(); }
 });

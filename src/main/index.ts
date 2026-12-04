@@ -1,44 +1,59 @@
-import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { buildSchema, infoChannel } from '../contracts/desktop';
+import { dirname, join } from 'node:path';
+import { buildSchema, infoChannel, inspectSampleChannel, requestSampleChannel } from '../contracts/desktop';
 import { syntheticProfile } from '../domain/workspace';
 import { runFtsProbe } from '../infra/sqlite/probe';
-import { bundledAsset, desktopInfo, entryURL } from './policy';
+import { bundledAsset, desktopRequest, entryURL } from './policy';
 import { maintenanceAction, updateShortcut } from './maintenance';
-import { createSyntheticProfile } from './profile';
+import { createDesktopProfile, systemTempDirectory } from './profile';
+import { SampleAccess, seedPublicSample } from './samples';
 
 const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 app.enableSandbox();
 app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 protocol.registerSchemesAsPrivileged([{ scheme: 'researchos', privileges: { standard: true, secure: true } }]);
 
+function restrictSession(target: Session) {
+  target.setPermissionCheckHandler(() => false);
+  target.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  target.setDevicePermissionHandler(() => false);
+  target.setDisplayMediaRequestHandler((_request, callback) => callback({}));
+  target.on('will-download', event => event.preventDefault());
+  target.webRequest.onBeforeRequest((request, respond) => {
+    respond({ cancel: !bundledAsset(request.method, request.url) });
+  });
+}
+
 async function start() {
-  const profile = createSyntheticProfile(tmpdir(), [app.getPath('userData'), app.getAppPath()]);
-  app.once('quit', () => {
+  const protectedRoots = [join(app.getPath('appData'), app.getName()), app.getAppPath()];
+  if (process.platform === 'win32') protectedRoots.push(join(dirname(systemTempDirectory()), 'ResearchOS'));
+  const reviewParent = process.env.RESEARCHOS_REVIEW_PARENT;
+  const profile = createDesktopProfile(reviewParent, protectedRoots);
+  // A supervisor owns the entire temp tree until Chromium has released its files.
+  if (reviewParent === undefined) app.once('quit', () => {
     try { profile.remove(); } catch { console.error('R01_PROFILE_CLEANUP_FAILED'); }
   });
   app.setPath('userData', profile.directory);
+  app.setPath('temp', profile.directory);
+  process.env.TEMP = process.env.TMP = process.env.TMPDIR = profile.directory;
   app.setPath('sessionData', profile.session);
   app.setPath('crashDumps', profile.crashes);
   app.setAppLogsPath(profile.logs);
 
+  seedPublicSample(profile.samples);
+  const samples = new SampleAccess(profile.samples);
   const build = buildSchema.parse(JSON.parse(readFileSync(join(__dirname, 'build.json'), 'utf8')));
   const info = { ...build, profile: syntheticProfile };
   const native = runFtsProbe(profile.directory);
   console.log('R01_NATIVE ' + JSON.stringify({ ...native, electron: process.versions.electron, node: process.versions.node }));
 
+  app.on('session-created', restrictSession);
   await app.whenReady();
   Menu.setApplicationMenu(null);
-  const isolated = session.fromPartition('r01-synthetic', { cache: false });
-  isolated.setPermissionCheckHandler(() => false);
-  isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  isolated.on('will-download', event => event.preventDefault());
-  isolated.webRequest.onBeforeRequest((request, respond) => {
-    respond({ cancel: !bundledAsset(request.method, request.url) });
-  });
+  const isolated = session.fromPartition('r02-synthetic', { cache: false });
   isolated.protocol.handle('researchos', async request => {
     const asset = bundledAsset(request.method, request.url);
     if (!asset) return new Response(null, { status: 403 });
@@ -62,15 +77,21 @@ async function start() {
   const contents = win.webContents;
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', event => event.preventDefault());
+  contents.on('will-frame-navigate', event => event.preventDefault());
   contents.on('will-redirect', event => event.preventDefault());
   contents.on('will-attach-webview', event => event.preventDefault());
+  contents.on('did-start-navigation', () => samples.revoke());
+  contents.once('destroyed', () => samples.revoke());
   contents.on('render-process-gone', (_event, details) => {
     if (details.reason !== 'clean-exit') { console.error('R01_RENDERER_LOST'); app.exit(1); }
   });
-  ipcMain.handle(infoChannel, (event, ...args: unknown[]) => desktopInfo(
-    event.sender === contents && event.senderFrame === contents.mainFrame,
-    event.senderFrame?.url, args, info,
-  ));
+  for (const channel of [infoChannel, requestSampleChannel, inspectSampleChannel]) {
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      const frame = event.senderFrame;
+      return desktopRequest(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
+        frame?.url, channel, args, info, samples);
+    });
+  }
   await win.loadURL(entryURL);
   win.show();
   console.log('R01_WINDOW_READY ' + JSON.stringify({ ...info, pid: process.pid }));

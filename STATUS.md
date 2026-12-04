@@ -1,5 +1,7 @@
 # Current development status
 
+**The owner approved R02 after testing the Linux desktop** at the `f1d9975510` candidate. The owner requested hosted Windows testing and authorised the merge and R03 work. The native Windows x64 workflow checks the installer, account boundary and offline firewall drill. [Windows installer](https://github.com/WAniruddha/ResearchOS/actions/runs/47292129737/artifacts/15819389354) · [Review evidence](evidence/R02-2026-12-04-attempt-1.md)
+
 **R01 is merged and verified on `main` at `facf2426e1`.** The owner installed Windows build `358450ea01`, reviewed the interface and confirmed effective navigation. The merged build passed Windows installation and Linux desktop regression. [R01 pull request](https://github.com/WAniruddha/ResearchOS/pull/2) · [Post-merge results](evidence/R01-2026-12-02-attempt-2.md#post-merge-verification) · [Owner-tested installer](https://github.com/WAniruddha/ResearchOS/actions/runs/46926955537/artifacts/15631294521)
 
 ## Session handoff · 2 December 2026
@@ -10,4 +12,4 @@
 - The Windows runner built the installer, installed it in a fresh account and launched the installed app twice. [Windows checks and installer evidence](evidence/R01-2026-12-02-attempt-2.md)
 - Linux screenshots, the original timing measurements and demo instructions are in the [Linux evidence](evidence/R01-2026-12-02-attempt-1.md). Build and test commands are in [desktop commands](docs/COMMANDS.md).
 
-The next ticket is [R02 · Security and runtime boundary](docs/plan/feature-prompts.md#r02--security-and-runtime-boundary), on `feat/R02-security-foundation` from verified `main`.
+R03 is the local-storage ticket. It follows owner acceptance, an authorised R02 merge and verification on `main`. [Feature ledger](docs/plan/feature-ledger.md)

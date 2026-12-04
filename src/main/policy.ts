@@ -5,6 +5,7 @@ export const entryURL = 'researchos://desktop/';
 const assets = new Map([
   [entryURL, { name: 'index.html', type: 'text/html; charset=utf-8' }],
   [entryURL + 'app.js', { name: 'app.js', type: 'text/javascript; charset=utf-8' }],
+  [entryURL + 'DocumentEditor.js', { name: 'DocumentEditor.js', type: 'text/javascript; charset=utf-8' }],
   [entryURL + 'app.css', { name: 'app.css', type: 'text/css; charset=utf-8' }],
 ]);
 

@@ -33,10 +33,10 @@ describe('read-only desktop boundary', () => {
       expect(replySchema.safeParse({ ok: true, data }).success).toBe(false);
     }
   });
-  it('serves only the three named bundled GET resources', () => {
-    expect(['', 'app.js', 'app.css'].map(path => bundledAsset('GET', entryURL + path)?.name))
-      .toEqual(['index.html', 'app.js', 'app.css']);
-    for (const url of ['file:///synthetic.txt', 'https://example.invalid/', entryURL + 'private', entryURL + 'app.js?other']) {
+  it('serves the shell and lazy editor through exact bundled GET names', () => {
+    expect(['', 'app.js', 'app.css', 'DocumentEditor.js'].map(path => bundledAsset('GET', entryURL + path)?.name))
+      .toEqual(['index.html', 'app.js', 'app.css', 'DocumentEditor.js']);
+    for (const url of ['file:///synthetic.txt', 'https://example.invalid/', entryURL + 'private', entryURL + 'Untrusted.js', entryURL + 'app.js?other']) {
       expect(bundledAsset('GET', url)).toBeUndefined();
     }
     expect(bundledAsset('POST', entryURL)).toBeUndefined();

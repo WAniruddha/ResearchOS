@@ -1,8 +1,10 @@
-import { DocumentEditor, type Flush } from './DocumentEditor';
+import type { Flush } from './DocumentEditor';
 import type { EditorAPI } from '../contracts/editor';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Page, WorkspaceAPI, WorkspaceReply, WorkspaceState } from '../contracts/pages';
 import { storageLimits } from '../domain/pages';
+
+const DocumentEditor = lazy(async () => ({ default: (await import('./DocumentEditor')).DocumentEditor }));
 
 function treeOrder(pages: Page[]) {
   const children = new Map<string | null, Page[]>();
@@ -184,8 +186,8 @@ export function Pages({ api, editor, flush, requested }: {
       </section>
         {page && target && <section aria-label="Open page" className="open-page">{ancestors.length > 1 && <p className="breadcrumb" aria-label="Page breadcrumb">{ancestors.map(p => p.title).join(' / ')}</p>}
           <h2>{page.title}</h2>
-          {editor && <DocumentEditor key={profile + page.id + editorEpoch} api={editor} id={page.id} profile={profile} pages={pages}
-            flush={flush} recover={id => void recoverEditor(id)} openPage={id => void selectPage(id)} ack={acknowledge} />}
+          {editor && <Suspense fallback={<p role="status">Loading editor…</p>}><DocumentEditor key={profile + page.id + editorEpoch} api={editor} id={page.id} profile={profile} pages={pages}
+            flush={flush} recover={id => void recoverEditor(id)} openPage={id => void selectPage(id)} ack={acknowledge} /></Suspense>}
           <form className="page-form" onSubmit={e => { e.preventDefault(); void save(() => api.renamePage({ ...editBase.current!, title: draft }), 'Title saved.'); }}>
             <label>Page title<input value={draft} maxLength={storageLimits.title} onChange={e => setDraft(e.target.value)} /></label>
             <button className="back" disabled={!draft.trim() || draft.trim() === page.title}>Save title</button>

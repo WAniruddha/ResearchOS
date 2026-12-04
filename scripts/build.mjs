@@ -23,7 +23,7 @@ await build({
   configFile: false, root: 'src/renderer', base: './',
   build: {
     outDir: '../../dist/renderer', emptyOutDir: true, modulePreload: false,
-    rolldownOptions: { output: { entryFileNames: 'app.js', assetFileNames: 'app[extname]' } },
+    rolldownOptions: { output: { entryFileNames: 'app.js', chunkFileNames: '[name].js', assetFileNames: 'app[extname]' } },
   },
 });
 

@@ -8,6 +8,8 @@ test('@e2e @sanity @package-storage saves nested blocks, resolves links and find
     const first = await launch(profile);
     try {
       const page = first.page;
+      const loadedEditor = () => page.evaluate(() => performance.getEntriesByName('researchos://desktop/DocumentEditor.js').length);
+      expect(await loadedEditor()).toBe(0);
       await page.getByRole('navigation').getByRole('button', { name: 'Pages' }).click();
       await page.getByLabel('New page title').fill('Field atlas');
       await page.getByRole('button', { name: 'Create page' }).click();
@@ -16,6 +18,7 @@ test('@e2e @sanity @package-storage saves nested blocks, resolves links and find
       await page.getByRole('button', { name: 'Create page' }).click();
       const body = page.getByRole('textbox', { name: 'Page body' });
       await body.click();
+      expect(await loadedEditor()).toBe(1);
       await page.keyboard.type('/');
       await page.getByRole('textbox', { name: 'Filter block types' }).fill('Equation');
       await page.keyboard.press('Enter');

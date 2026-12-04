@@ -116,7 +116,11 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const) {
         await page.getByRole('button', { name: 'Create page' }).click();
         await expect(page.getByRole('heading', { name: title })).toBeVisible();
         await page.getByLabel('Page title', { exact: true }).blur();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const viewport = await page.evaluate(() => ({
+          visible: document.documentElement.clientWidth, content: document.documentElement.scrollWidth, window: innerWidth,
+        }));
+        expect(viewport.window).toBe(width);
+        expect(viewport.content).toBe(viewport.visible);
         const options = { animations: 'disabled' as const, mask: [page.getByLabel(/^Build /)] };
         const image = await page.screenshot(options);
         expect((await page.screenshot(options)).equals(image)).toBe(true);

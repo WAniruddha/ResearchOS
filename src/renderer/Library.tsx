@@ -68,7 +68,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
       const r = await api.importPdf({ profile, operation: id }); if (!active.current) return;
       if (!r.ok) {
         if (r.code === 'CANCELLED') {
-          setMessage(job.cancelledFromLibrary ? r.message : r.message + ' To try again, select a PDF and click Open in the file chooser.');
+          setMessage(job.cancelledFromLibrary ? r.message : r.message + ' To try again, click a PDF once, then choose Open or Select.');
         } else setError(r.message);
         return;
       }

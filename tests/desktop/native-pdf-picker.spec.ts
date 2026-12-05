@@ -46,7 +46,7 @@ test('@linux-picker imports displayed PDF rows with Enter and double-click and r
     await openPicker(page);
     await input('key', '--clearmodifiers', 'Escape');
     await expect(importButton).toBeEnabled();
-    await expect(library.getByRole('status')).toHaveText('Import cancelled. To try again, select a PDF and click Open in the file chooser.');
+    await expect(library.getByRole('status')).toHaveText('Import cancelled. To try again, click a PDF once, then choose Open or Select.');
     await expect(library.locator('tbody tr')).toHaveCount(2);
   } finally { await close(); }
 });

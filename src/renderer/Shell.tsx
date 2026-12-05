@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SearchPalette } from './SearchPalette';
 import { Pages } from './Pages';
 import { routes, type Route, type Theme } from '../domain/workspace';
 import type { DesktopAPI, DesktopInfo, SampleName } from '../contracts/desktop';
@@ -68,6 +69,41 @@ function BuildStatus({ api }: { api: DesktopAPI | undefined }) {
 export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   const [route, setRoute] = useState<Route>('Home');
   const [theme, setTheme] = useState<Theme>('light');
+  const flush = useRef<() => Promise<boolean>>(async () => true);
+  const [palette, setPalette] = useState(false);
+  const [requestedPage, setRequestedPage] = useState<{ id: string } | null>(null);
+  const navigation = useRef(0);
+  const focusBeforeSearch = useRef<HTMLElement | null>(null);
+  const themeTouched = useRef(false);
+  function openPage(id: string) { setRequestedPage({ id }); setRoute('Pages'); }
+  async function navigate(next: Route) {
+    navigation.current++;
+    if (route === 'Pages' && !(await flush.current())) return;
+    setPalette(false); setRequestedPage(null); setRoute(next);
+  }
+  async function search() {
+    const token = navigation.current;
+    if (route === 'Sensitive' || !api?.editor || !(await flush.current())) return;
+    if (token !== navigation.current) return;
+    focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPalette(true);
+  }
+  function closeSearch() { setPalette(false); requestAnimationFrame(() => focusBeforeSearch.current?.focus()); }
+  useEffect(() => api?.onCloseRequest?.(() => flush.current()), [api]);
+  useEffect(() => {
+    let live = true;
+    void api?.editor?.preferences({}).then(reply => { if (live && !themeTouched.current && reply.ok) setTheme(reply.data.theme); }).catch(() => {});
+    return () => { live = false; };
+  }, [api]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
+        event.preventDefault(); if (!palette) void search();
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
   const heading = useRef<HTMLHeadingElement>(null);
   const lastRoute = useRef(route);
   useLayoutEffect(() => {
@@ -82,7 +118,7 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
       <div className="brand"><span className="brand-mark" aria-hidden="true">R</span>ResearchOS</div>
       <nav aria-label="Workspace">{routes.map(item =>
         <button key={item} className="nav-item" aria-label={item === 'Sensitive' ? 'Sensitive, locked' : item} aria-current={item === route ? 'page' : undefined}
-          onClick={() => setRoute(item)}>
+          onClick={() => void navigate(item)}>
           <RouteIcon route={item} /><span>{item}</span>{item === 'Sensitive' && <small>Locked</small>}
         </button>,
       )}</nav>
@@ -90,24 +126,26 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
     </aside>
     <div className="surface">
       <header><span>Workspace <b aria-hidden="true">/</b> <strong>{route}</strong></span>
+        <div className="header-actions">{route !== 'Sensitive' && <button className="back" onClick={() => void search()}>Search <kbd>Ctrl K</kbd></button>}
         <button className="theme" aria-label={'Switch to ' + nextTheme + ' theme'}
-          onClick={() => setTheme(nextTheme)}><i aria-hidden="true" />{nextTheme === 'dark' ? 'Dark theme' : 'Light theme'}</button>
+          onClick={() => { themeTouched.current = true; setTheme(nextTheme); void api?.editor?.setTheme({ theme: nextTheme }); }}><i aria-hidden="true" />{nextTheme === 'dark' ? 'Dark theme' : 'Light theme'}</button></div>
       </header>
-      <main id="content">
+      <main id="content" className={route === 'Pages' ? 'workspace-main' : undefined}>
         <div className="page-heading"><RouteIcon route={route} /><h1 ref={heading} tabIndex={-1}>{route}</h1></div>
         {route === 'Home' ? <section aria-label="Collections" className="collections">
-          {(['Pages', 'Library'] as const).map(item => <button className="collection" key={item} onClick={() => setRoute(item)}>
+          {(['Pages', 'Library'] as const).map(item => <button className="collection" key={item} onClick={() => void navigate(item)}>
             <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : 'No papers yet'}</small></span>
             <span className="arrow" aria-hidden="true">→</span>
           </button>)}
-        </section> : route === 'Pages' ? <Pages api={api?.workspace} /> : <section className="empty">
+        </section> : route === 'Pages' ? <Pages api={api?.workspace} editor={api?.editor} flush={flush} requested={requestedPage} /> : <section className="empty">
           <h2>{route === 'Library' ? 'No papers yet' : 'Sensitive workspace locked'}</h2>
           <p>{route === 'Library'
             ? 'Try the built-in samples to check import permissions.' : 'Restricted records cannot be opened or stored in this workspace.'}</p>
           {route === 'Library' && <SampleReview api={api} />}
-          <button className="back" onClick={() => setRoute('Home')}>Return to Home</button>
+          <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
         </section>}
       </main>
+      {palette && route !== 'Sensitive' && api && <SearchPalette api={api} close={closeSearch} open={id => { setPalette(false); openPage(id); }} />}
       <footer><BuildStatus api={api} /></footer>
     </div>
   </div>;

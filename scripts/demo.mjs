@@ -8,7 +8,7 @@ const run = createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
 // Keep ownership of the outer temp directory until the OS process has closed.
 try {
   const child = spawn(require('electron'), ['.'], {
-    stdio: 'inherit', env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, RESEARCHOS_STORAGE_SCOPE: 'desktop', TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
+    stdio: 'inherit', env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, RESEARCHOS_STORAGE_SCOPE: 'desktop', RESEARCHOS_EDITOR_DEMO: '1', TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
   });
   const stop = () => child.kill('SIGTERM');
   process.once('SIGINT', stop);

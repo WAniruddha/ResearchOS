@@ -78,9 +78,9 @@ test('@security isolated renderer exposes only the named desktop and workspace m
     }
     expect(await page.evaluate(() => ({
       methods: Object.keys(window.researchOS ?? {}), workspace: Object.keys(window.researchOS?.workspace ?? {}).sort(),
-      hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
-    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace'],
-      workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
+      editor: Object.keys(window.researchOS?.editor ?? {}).sort(), hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
+    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace', 'editor', 'onCloseRequest'],
+      editor: ['copy','preferences','read','save','search','setTheme'], workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
   } finally { await close(); }
 });
 
@@ -95,5 +95,16 @@ test('@security content policy denies a connection and the desktop denies popups
     await page.evaluate(() => { window.open('about:blank'); });
     expect(app.windows()).toHaveLength(1);
     expect(page.url()).toBe('researchos://desktop/');
+  } finally { await close(); }
+});
+
+test('@e2e @smoke the seeded shortcut starts on Home and opens its checklist from Pages', async () => {
+  const { page, close } = await launch(undefined, { review: true });
+  try {
+    await expect(page).toHaveTitle('Home · ResearchOS');
+    await page.getByRole('navigation').getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('region', { name: 'Page list' }).getByRole('button', { name: 'Field notebook', exact: true }).click();
+    const task = page.getByRole('textbox', { name: 'Page body' }).locator('.task-line').filter({ hasText: 'Repeat the reference reading' });
+    await expect(task.getByRole('checkbox')).not.toBeChecked();
   } finally { await close(); }
 });

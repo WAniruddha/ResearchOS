@@ -22,8 +22,9 @@ await build({
 await build({
   configFile: false, root: 'src/renderer', base: './',
   build: {
-    outDir: '../../dist/renderer', emptyOutDir: true, modulePreload: false,
-    rolldownOptions: { output: { entryFileNames: 'app.js', assetFileNames: 'app[extname]' } },
+    outDir: '../../dist/renderer', emptyOutDir: true, modulePreload: false, cssCodeSplit: false, assetsInlineLimit: 0,
+    rolldownOptions: { output: { entryFileNames: 'app.js', chunkFileNames: '[name].js',
+      assetFileNames: asset => asset.names.some(name => name.startsWith('KaTeX_')) ? 'fonts/[name][extname]' : 'app[extname]' } },
   },
 });
 

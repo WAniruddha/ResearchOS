@@ -19,6 +19,16 @@ export const migrations = [
      snapshot_json TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(page_id,revision)
    ) STRICT;
    INSERT INTO revisions SELECT id,id,revision,json_object('title',title,'parent',parent_id,'sortKey',sort_key,'archived',NULL),updated_at FROM pages;`,
+  `CREATE TABLE blocks(id TEXT PRIMARY KEY NOT NULL,page_id TEXT NOT NULL REFERENCES pages(id),
+     order_key INTEGER NOT NULL CHECK(order_key>=0),content_json TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=1),
+     UNIQUE(page_id,order_key)) STRICT;
+   CREATE TABLE page_links(block_id TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+     target TEXT NOT NULL REFERENCES pages(id), PRIMARY KEY(block_id,target)) STRICT;
+   CREATE INDEX backlinks_target ON page_links(target);
+   CREATE TABLE document_revisions(page_id TEXT NOT NULL REFERENCES pages(id),revision INTEGER NOT NULL,
+     blocks_json TEXT NOT NULL,PRIMARY KEY(page_id,revision)) STRICT;
+   CREATE VIRTUAL TABLE search_fts USING fts5(title,body,tokenize='unicode61');
+   INSERT INTO search_fts(rowid,title,body) SELECT rowid,title,'' FROM pages WHERE archived_at IS NULL;`,
 ] as const;
 export const schemaVersion = migrations.length;
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

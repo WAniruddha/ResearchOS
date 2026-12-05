@@ -33,7 +33,7 @@ export const buildSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   revision: z.string().regex(/^[a-f0-9]{40}(-working\.[a-f0-9]{12})?$/),
 });
-export const infoSchema = buildSchema.extend({ profile: z.literal(syntheticProfile) });
+export const infoSchema = buildSchema.extend({ profile: z.literal(syntheticProfile), reviewPage: z.uuidv4().optional() });
 export const replySchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), data: infoSchema }),
   denialSchema,
@@ -54,6 +54,8 @@ export type GrantReply = z.infer<typeof grantSchema>;
 export type InspectionReply = z.infer<typeof inspectionSchema>;
 
 export interface DesktopAPI {
+  editor?: import('./editor').EditorAPI;
+  onCloseRequest?: (flush: () => Promise<boolean>) => () => void;
   workspace: import('./pages').WorkspaceAPI;
   getInfo(): Promise<InfoReply>;
   requestSample(name: SampleName): Promise<GrantReply>;

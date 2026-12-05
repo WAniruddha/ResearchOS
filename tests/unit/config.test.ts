@@ -6,7 +6,7 @@ import { createSyntheticProfile, systemTempDirectory } from '../../src/main/prof
 import { bundledAsset, desktopRequest, entryURL } from '../../src/main/policy';
 import { SampleAccess } from '../../src/main/samples';
 
-const info = { profile: 'R03 synthetic', version: '0.1.2', revision: 'a'.repeat(40) } as const;
+const info = { profile: 'R04 synthetic', version: '0.1.2', revision: 'a'.repeat(40) } as const;
 
 it('omits the optional icon URL from the offline Windows installer manifest', () => {
   const require = createRequire(import.meta.url);
@@ -33,12 +33,19 @@ describe('read-only desktop boundary', () => {
       expect(replySchema.safeParse({ ok: true, data }).success).toBe(false);
     }
   });
-  it('serves only the three named bundled GET resources', () => {
-    expect(['', 'app.js', 'app.css'].map(path => bundledAsset('GET', entryURL + path)?.name))
-      .toEqual(['index.html', 'app.js', 'app.css']);
-    for (const url of ['file:///synthetic.txt', 'https://example.invalid/', entryURL + 'private', entryURL + 'app.js?other']) {
+  it('serves the shell and lazy editor through exact bundled GET names', () => {
+    expect(['', 'app.js', 'app.css', 'DocumentEditor.js'].map(path => bundledAsset('GET', entryURL + path)?.name))
+      .toEqual(['index.html', 'app.js', 'app.css', 'DocumentEditor.js']);
+    for (const url of ['file:///synthetic.txt', 'https://example.invalid/', entryURL + 'private', entryURL + 'Untrusted.js', entryURL + 'app.js?other']) {
       expect(bundledAsset('GET', url)).toBeUndefined();
     }
+    expect(bundledAsset('GET', entryURL + 'fonts/KaTeX_Math-Italic.woff2')).toEqual({
+      name: 'fonts/KaTeX_Math-Italic.woff2', type: 'font/woff2',
+    });
+    for (const path of ['fonts/something.woff2', 'fonts/KaTeX_Math-Italic.js', 'fonts/KaTeX_Math-Italic.woff2?v=1']) {
+      expect(bundledAsset('GET', entryURL + path)).toBeUndefined();
+    }
+    expect(bundledAsset('POST', entryURL + 'fonts/KaTeX_Math-Italic.woff2')).toBeUndefined();
     expect(bundledAsset('POST', entryURL)).toBeUndefined();
   });
 });

@@ -3,12 +3,21 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { failure, profileId, uuid, workspaceRequestSchema, type WorkspaceRequest, type WorkspaceReply, type WorkspaceState } from '../contracts/pages';
+import { editorRequest, type EditorMethod } from '../contracts/editor';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
+import { migrateCatalog } from '../infra/sqlite/catalog';
 import { PageStore } from '../infra/sqlite/pages';
 import { databaseFile, privateDirectory, regularFile } from './storage-paths';
 import { readSnapshot, verifySnapshot, writeSnapshot } from './snapshots';
+import { seedEditorReview } from './editor-review';
 import { entryURL } from './policy';
+
+function storageFailure(error: unknown) {
+  if (error instanceof WorkspaceFault) return failure(error.code);
+  if (error instanceof Database.SqliteError && error.code === 'SQLITE_FULL') return failure('LIMIT');
+  return failure('UNAVAILABLE');
+}
 
 function flushDirectory(path: string) {
   if (process.platform === 'win32') return;
@@ -21,7 +30,7 @@ export class WorkspaceService {
   private active = 'primary';
   private pending: Promise<WorkspaceState> | undefined;
   private closing = false;
-  private constructor(private readonly root: string, private readonly catalog: Database.Database) { }
+  private constructor(private readonly root: string, private readonly catalog: Database.Database, private readonly review: boolean) { }
 
   private reserve(kind: 'profiles' | 'snapshots', id: string) {
     const base = this.base(kind);
@@ -50,13 +59,13 @@ export class WorkspaceService {
     }
   }
 
-  static async open(root: string) {
+  static async open(root: string, review = false) {
     privateDirectory(root);
     const file = databaseFile(root, 'catalog.sqlite', false);
     const known = !!regularFile(file, false);
     if (!known && readdirSync(root).length) throw new WorkspaceFault('UNAVAILABLE');
     const catalog = new Database(file, { timeout: 0 });
-    const service = new WorkspaceService(root, catalog);
+    const service = new WorkspaceService(root, catalog, review);
     try {
       catalog.pragma('trusted_schema = OFF');
       catalog.pragma('foreign_keys = ON');
@@ -86,10 +95,15 @@ export class WorkspaceService {
         try { service.pages = await service.openPages(service.active); }
         catch { /* The independent catalog can still restore a verified snapshot or open another profile. */ }
       }
+      migrateCatalog(catalog);
       return service;
     } catch (error) { service.pages?.close(); catalog.close(); throw error; }
   }
 
+  reviewPage() {
+    if (!this.review || !this.pages) return;
+    return this.active === 'primary' ? seedEditorReview(this.pages) : this.pages.list()[0]?.id;
+  }
   private base(kind: 'profiles' | 'snapshots') { return privateDirectory(join(privateDirectory(this.root), kind)); }
   private async openPages(id: string, verifiedSource = false) {
     const directory = privateDirectory(join(this.base('profiles'), profileId.parse(id)));
@@ -183,12 +197,42 @@ export class WorkspaceService {
     catch (error) { next.close(); throw error; }
     this.activate(id, next);
   }
-  private async execute(request: WorkspaceRequest) {
+  private checkStorage() {
     databaseFile(this.root, 'catalog.sqlite', true);
     if (this.pages) {
       try { databaseFile(join(this.base('profiles'), this.active), 'workspace.sqlite', true); this.pages.checkIdentity(); }
       catch { this.pages.close(); this.pages = undefined; }
     }
+  }
+  handleEditor(trustedFrame: boolean, url: string | undefined, method: EditorMethod, args: unknown[]) {
+    if (!trustedFrame || url !== entryURL || args.length !== 1) return failure('DENIED');
+    if (this.pending || this.closing) return failure('BUSY');
+    try {
+      this.checkStorage();
+      const input = editorRequest.safeParse({ method, data: args[0] });
+      if (!input.success) return failure('DENIED');
+      const request = input.data;
+      if (request.method === 'preferences' || request.method === 'setTheme') {
+        if (request.method === 'setTheme') this.catalog.prepare('INSERT INTO preferences VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET theme=excluded.theme').run(request.data.theme);
+        return { ok: true, data: { theme: this.catalog.prepare('SELECT theme FROM preferences WHERE slot=1').pluck().get() ?? 'light' } };
+      }
+      if (request.data.profile !== this.active) return failure('STALE');
+      if (!this.pages) return failure('UNAVAILABLE');
+      if (request.method === 'search') return { ok: true, data: { hits: this.pages.search(request.data.query) } };
+      if (request.method === 'copy') {
+        const { id, title, blocks } = request.data;
+        return { ok: true, data: { revision: this.pages.copyDocument(id,title,blocks) } };
+      }
+      if (request.method === 'save') {
+        const arg = request.data;
+        if (arg.simulateFailure && !this.review) return failure('DENIED');
+        return { ok: true, data: { revision: this.pages.saveDocument(arg.id,arg.revision,arg.blocks,arg.simulateFailure) } };
+      }
+      return { ok: true, data: { ...this.pages.readDocument(request.data.id), review: this.review } };
+    } catch (error) { return storageFailure(error); }
+  }
+  private async execute(request: WorkspaceRequest) {
+    this.checkStorage();
     if (request.method === 'listTree') return this.state();
     const [arg] = request.args;
     if ((typeof arg === 'string' ? arg : arg.profile) !== this.active) throw new WorkspaceFault('STALE');
@@ -208,7 +252,7 @@ export class WorkspaceService {
       }
       case 'movePage': {
         const page = request.args[0];
-        this.pages.move(page.id, page.revision, page.parent);
+        this.pages.move(page.id, page.revision, page.parent, page.before);
         return this.state(page.id);
       }
       case 'archivePage': {
@@ -229,7 +273,7 @@ export class WorkspaceService {
     const recovery = ['createBackup', 'restoreBackup', 'selectProfile'].includes(input.data.method);
     if (recovery) this.pending = operation;
     try { return { ok: true, data: await operation }; }
-    catch (error) { return failure(error instanceof WorkspaceFault ? error.code : 'UNAVAILABLE'); }
+    catch (error) { return storageFailure(error); }
     finally { if (this.pending === operation) this.pending = undefined; }
   }
   async close() {

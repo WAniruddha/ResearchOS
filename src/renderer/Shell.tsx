@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SearchPalette } from './SearchPalette';
+import { Library } from './Library';
+import type { PaperHit } from '../contracts/library';
 import { Pages } from './Pages';
 import { routes, type Route, type Theme } from '../domain/workspace';
 import type { DesktopAPI, DesktopInfo, SampleName } from '../contracts/desktop';
@@ -72,6 +74,9 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const [palette, setPalette] = useState(false);
   const [requestedPage, setRequestedPage] = useState<{ id: string } | null>(null);
+  const [requestedPaper,setRequestedPaper]=useState<PaperHit|null>(null);
+  const [paperCount,setPaperCount]=useState(0);
+  useEffect(()=>{let live=true;if(route==='Home' && api?.library) void (async()=>{const state=await api.workspace.listTree();if(state.ok){const papers=await api.library!.list({profile:state.data.profile});if(live && papers.ok)setPaperCount(papers.data.length);}})().catch(()=>{});return ()=>{live=false;};},[route,api]);
   const navigation = useRef(0);
   const focusBeforeSearch = useRef<HTMLElement | null>(null);
   const themeTouched = useRef(false);
@@ -79,7 +84,7 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   async function navigate(next: Route) {
     navigation.current++;
     if (route === 'Pages' && !(await flush.current())) return;
-    setPalette(false); setRequestedPage(null); setRoute(next);
+    setPalette(false); setRequestedPage(null); setRequestedPaper(null); setRoute(next);
   }
   async function search() {
     const token = navigation.current;
@@ -130,22 +135,22 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
         <button className="theme" aria-label={'Switch to ' + nextTheme + ' theme'}
           onClick={() => { themeTouched.current = true; setTheme(nextTheme); void api?.editor?.setTheme({ theme: nextTheme }); }}><i aria-hidden="true" />{nextTheme === 'dark' ? 'Dark theme' : 'Light theme'}</button></div>
       </header>
-      <main id="content" className={route === 'Pages' ? 'workspace-main' : undefined}>
+      <main id="content" className={route === 'Pages' || route === 'Library' ? 'workspace-main' : undefined}>
         <div className="page-heading"><RouteIcon route={route} /><h1 ref={heading} tabIndex={-1}>{route}</h1></div>
         {route === 'Home' ? <section aria-label="Collections" className="collections">
           {(['Pages', 'Library'] as const).map(item => <button className="collection" key={item} onClick={() => void navigate(item)}>
-            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : 'No papers yet'}</small></span>
+            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : paperCount ? paperCount+' '+(paperCount===1?'paper':'papers') : 'No papers yet'}</small></span>
             <span className="arrow" aria-hidden="true">→</span>
           </button>)}
-        </section> : route === 'Pages' ? <Pages api={api?.workspace} editor={api?.editor} flush={flush} requested={requestedPage} /> : <section className="empty">
-          <h2>{route === 'Library' ? 'No papers yet' : 'Sensitive workspace locked'}</h2>
-          <p>{route === 'Library'
-            ? 'Try the built-in samples to check import permissions.' : 'Restricted records cannot be opened or stored in this workspace.'}</p>
-          {route === 'Library' && <SampleReview api={api} />}
+        </section> : route === 'Pages' ? <Pages api={api?.workspace} editor={api?.editor} flush={flush} requested={requestedPage} /> : route === 'Library' ? <>
+          <Library desktop={api} requested={requestedPaper}/><SampleReview api={api}/>
+          <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
+        </> : <section className="empty">
+          <h2>Sensitive workspace locked</h2><p>Restricted records cannot be opened or stored in this workspace.</p>
           <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
         </section>}
       </main>
-      {palette && route !== 'Sensitive' && api && <SearchPalette api={api} close={closeSearch} open={id => { setPalette(false); openPage(id); }} />}
+      {palette && route !== 'Sensitive' && api && <SearchPalette api={api} close={closeSearch} openPaper={hit=>{setPalette(false);setRequestedPaper(hit);setRoute('Library');}} open={id => { setPalette(false); openPage(id); }} />}
       <footer><BuildStatus api={api} /></footer>
     </div>
   </div>;

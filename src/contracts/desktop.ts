@@ -54,6 +54,7 @@ export type GrantReply = z.infer<typeof grantSchema>;
 export type InspectionReply = z.infer<typeof inspectionSchema>;
 
 export interface DesktopAPI {
+  library?: import('./library').LibraryAPI;
   editor?: import('./editor').EditorAPI;
   onCloseRequest?: (flush: () => Promise<boolean>) => () => void;
   workspace: import('./pages').WorkspaceAPI;

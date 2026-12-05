@@ -13,6 +13,10 @@ import { readSnapshot, verifySnapshot, writeSnapshot } from './snapshots';
 import { seedEditorReview } from './editor-review';
 import { entryURL } from './policy';
 
+import { LibraryStore } from './library-store';
+import { PdfFault } from '../domain/library';
+import { snapshotBlobs } from './pdf-snapshot';
+
 function storageFailure(error: unknown) {
   if (error instanceof WorkspaceFault) return failure(error.code);
   if (error instanceof Database.SqliteError && error.code === 'SQLITE_FULL') return failure('LIMIT');
@@ -27,6 +31,8 @@ function flushDirectory(path: string) {
 
 export class WorkspaceService {
   private pages: PageStore | undefined;
+  private library: LibraryStore | undefined;
+  private importing: Promise<unknown> | undefined;
   private active = 'primary';
   private pending: Promise<WorkspaceState> | undefined;
   private closing = false;
@@ -170,6 +176,7 @@ export class WorkspaceService {
     try {
       writeFileSync(join(fresh, 'workspace.sqlite'), verified.bytes, { flag: 'wx', mode: 0o600, flush: true });
       writeFileSync(join(fresh, 'manifest.json'), JSON.stringify(verified.manifest), { flag: 'wx', mode: 0o600, flush: true });
+      snapshotBlobs(verified.blobs,source,fresh,true);
       verifySnapshot(fresh, snapshot);
       unlinkSync(join(fresh, 'manifest.json'));
       replacement = await this.openPages(id, true);
@@ -186,6 +193,7 @@ export class WorkspaceService {
   private activate(id: string, next: PageStore) {
     const old = this.pages;
     this.pages = next;
+    this.library = undefined;
     this.active = id;
     old?.close();
   }
@@ -203,6 +211,18 @@ export class WorkspaceService {
       try { databaseFile(join(this.base('profiles'), this.active), 'workspace.sqlite', true); this.pages.checkIdentity(); }
       catch { this.pages.close(); this.pages = undefined; }
     }
+  }
+  libraryStore(profile:string) {
+    if (this.closing || this.pending) throw new PdfFault('BUSY');
+    if (profile!==this.active) throw new PdfFault('STALE');
+    this.checkStorage();
+    if (!this.pages) throw new PdfFault('UNAVAILABLE');
+    return this.library ??= new LibraryStore(this.pages.db,join(this.base('profiles'),this.active));
+  }
+  async importPdf<T>(operation:()=>Promise<T>) {
+    if (this.importing || this.pending || this.closing) throw new PdfFault('BUSY');
+    const task=operation();this.importing=task;
+    try {return await task;} finally {this.importing=undefined;}
   }
   handleEditor(trustedFrame: boolean, url: string | undefined, method: EditorMethod, args: unknown[]) {
     if (!trustedFrame || url !== entryURL || args.length !== 1) return failure('DENIED');
@@ -269,6 +289,7 @@ export class WorkspaceService {
     const input = workspaceRequestSchema.safeParse({ method, args });
     if (!input.success) return failure('DENIED');
     if (this.pending || this.closing) return failure('BUSY');
+    if (this.importing && ['createBackup','restoreBackup','selectProfile'].includes(method)) return failure('BUSY');
     const operation = this.execute(input.data);
     const recovery = ['createBackup', 'restoreBackup', 'selectProfile'].includes(input.data.method);
     if (recovery) this.pending = operation;
@@ -278,7 +299,7 @@ export class WorkspaceService {
   }
   async close() {
     this.closing = true;
-    try { await this.pending; }
+    try { await Promise.allSettled([this.pending,this.importing]); }
     catch { /* A failed request already has a sanitized response. */ }
     finally { if (this.catalog.open) { this.pages?.close(); this.catalog.close(); } }
   }

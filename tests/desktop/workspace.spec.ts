@@ -78,9 +78,9 @@ test('@security isolated renderer exposes only the named desktop and workspace m
     }
     expect(await page.evaluate(() => ({
       methods: Object.keys(window.researchOS ?? {}), workspace: Object.keys(window.researchOS?.workspace ?? {}).sort(),
-      editor: Object.keys(window.researchOS?.editor ?? {}).sort(), hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
-    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace', 'editor', 'onCloseRequest'],
-      editor: ['copy','preferences','read','save','search','setTheme'], workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
+      library: Object.keys(window.researchOS?.library ?? {}).sort(), editor: Object.keys(window.researchOS?.editor ?? {}).sort(), hasNode: 'require' in window || 'process' in window, hasIpc: 'ipcRenderer' in window,
+    }))).toEqual({ methods: ['getInfo', 'requestSample', 'inspectSample', 'workspace', 'editor', 'library', 'onCloseRequest'],
+      library:['archive','cancel','importPdf','list','progress','read','search','update'], editor: ['copy','preferences','read','save','search','setTheme'], workspace: ['archivePage','createBackup','createPage','listTree','movePage','renamePage','restoreBackup','selectProfile'], hasNode: false, hasIpc: false });
   } finally { await close(); }
 });
 

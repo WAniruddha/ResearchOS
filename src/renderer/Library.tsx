@@ -64,7 +64,11 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
     const id = crypto.randomUUID(); pending.current = { api, profile, operation: id }; setOperation(id); setProgress(null); setError(''); setMessage('');
     try {
       const r = await api.importPdf({ profile, operation: id }); if (!active.current) return;
-      if (!r.ok) { if (r.code === 'CANCELLED') setMessage(r.message); else setError(r.message); return; }
+      if (!r.ok) {
+        if (r.code === 'CANCELLED') setMessage(r.message + ' To try again, select a PDF and click Open in the file chooser.');
+        else setError(r.message);
+        return;
+      }
       remember(r.data.paper); setMessage(r.data.duplicate ? 'Duplicate PDF. The existing paper and its metadata were kept.' : 'PDF imported and indexed.');
     } catch { if (active.current) setError('Import could not finish.'); }
     finally { pending.current = null; if (active.current) { setOperation(''); setProgress(null); } }

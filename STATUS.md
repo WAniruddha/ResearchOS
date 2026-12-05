@@ -1,6 +1,6 @@
 # Current development status
 
-**R05 is awaiting owner review** on `feat/R05-pdf-library`. The tested Linux desktop is `0.1.4` at `70d1a2c3de`. All applicable local gates passed. Each of three trials indexed 100 PDFs and 1,000 pages. The slowest trial’s search p95 was 4.44 ms. The live **Library** window uses the **R05 synthetic** profile, PID 108972 at handoff. The real native-picker walkthrough and clean shutdown with a picker open passed. Remote CI and native Windows packaging are unverified for this local branch. [Evidence and owner walkthrough](evidence/R05-2026-12-05-attempt-1.md)
+**R05 is back in progress** on `feat/R05-pdf-library`. Owner review exposed a Linux native file chooser that reported Cancel when a selected PDF was activated with a double-click or Enter. Clicking Open imported it. The original handoff remains recorded. [First review](evidence/R05-2026-12-05-attempt-1.md)
 
 **R04, the workspace editor and search, is merged and verified on `main` at `6395ff2997`.** The owner approved application build `852c50d34f` and the final PR head `d82519c0eb`, which added one test assertion and review documentation. Linux passed the editor, package and recovery suites. Native Windows installed the merged build and reopened Home offline from the Start menu. [Merged PR #7](https://github.com/WAniruddha/ResearchOS/pull/7) · [Post-merge evidence](evidence/R04-2026-12-04-attempt-2.md#merge-and-main-verification)
 

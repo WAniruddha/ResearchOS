@@ -88,6 +88,29 @@ for my $size ([1280, 800], [1853, 1011], [800, 600], [1280, 800]) {
     }), "review client fills ${w}x${h}");
 }
 
+# The desktop portal's GTK file chooser can be taller than the private display.
+my $picker = $inner->new_rsrc;
+$inner->CreateWindow($picker, $inner->root, 'InputOutput', 'CopyFromParent', 'CopyFromParent', 112, 70, 1096, 843, 0);
+$inner->ChangeProperty($picker, $inner->atom('_NET_WM_WINDOW_TYPE'), $inner->atom('ATOM'), 32,
+    'Replace', pack('L', $inner->atom('_NET_WM_WINDOW_TYPE_DIALOG')));
+$inner->MapWindow($picker);
+$inner->flush;
+ok(wait_until(sub {
+    my %g = $inner->GetGeometry($picker);
+    return $g{x} == 112 && $g{y} == 0 && $g{width} == 1096 && $g{height} == 800;
+}), 'the native picker keeps its width and its action buttons fit the display');
+
+$host->ConfigureWindow($outer, width => 800, height => 600);
+$host->flush;
+ok(wait_until(sub {
+    my %g = $inner->GetGeometry($picker);
+    return $g{x} == 0 && $g{y} == 0 && $g{width} == 800 && $g{height} == 600;
+}), 'shrinking the private display keeps the open picker usable');
+$inner->DestroyWindow($picker);
+$inner->flush;
+my %after_picker = $host->GetWindowAttributes($outer);
+is($after_picker{map_state}, 'Viewable', 'closing a picker leaves the owner desktop open');
+
 my $host_delete = $host->atom('WM_DELETE_WINDOW');
 my $host_protocols = $host->atom('WM_PROTOCOLS');
 my ($property) = $host->GetProperty($outer, $host_protocols, $host->atom('ATOM'), 0, 64, 0);

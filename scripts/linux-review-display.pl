@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 use IO::Select;
+use List::Util qw(min max);
 use POSIX qw(WNOHANG);
 use Time::HiRes qw(sleep);
 use X11::Protocol;
@@ -73,18 +74,41 @@ die "The private review display did not become ready" unless $inner;
 $inner->{event_handler} = 'queue';
 my $root = $inner->root;
 my $class = $inner->atom('WM_CLASS');
+my $window_type = $inner->atom('_NET_WM_WINDOW_TYPE');
+my $dialog_type = $inner->atom('_NET_WM_WINDOW_TYPE_DIALOG');
 my $protocols = $inner->atom('WM_PROTOCOLS');
 my $delete = $inner->atom('WM_DELETE_WINDOW');
 $inner->ChangeWindowAttributes($root, event_mask => $inner->pack_event_mask('StructureNotify', 'SubstructureNotify'));
 my $app;
+my %dialogs;
 
 sub fit_app {
     return unless defined $app;
     my %bounds = $inner->GetGeometry($root);
     $inner->robust_req('ConfigureWindow', $app, x => 0, y => 0, width => $bounds{width}, height => $bounds{height});
 }
-sub app_mapped {
+sub fit_dialog {
     my ($id) = @_;
+    my ($reply) = $inner->robust_req('GetGeometry', $id);
+    return unless ref($reply) eq 'ARRAY';
+    my %current = @$reply;
+    my %screen = $inner->GetGeometry($root);
+    my $border = 2 * $current{border_width};
+    my $width = max(1, min($current{width}, $screen{width} - $border));
+    my $height = max(1, min($current{height}, $screen{height} - $border));
+    my $x = max(0, min($current{x}, $screen{width} - $width - $border));
+    my $y = max(0, min($current{y}, $screen{height} - $height - $border));
+    return if $x == $current{x} && $y == $current{y} && $width == $current{width} && $height == $current{height};
+    $inner->robust_req('ConfigureWindow', $id, x => $x, y => $y, width => $width, height => $height);
+}
+sub window_mapped {
+    my ($id) = @_;
+    my ($types) = $inner->robust_req('GetProperty', $id, $window_type, $inner->atom('ATOM'), 0, 32, 0);
+    if (ref($types) eq 'ARRAY' && grep { $_ == $dialog_type } unpack('L*', $types->[0] // '')) {
+        $dialogs{$id} = 1;
+        fit_dialog($id);
+        return;
+    }
     my ($reply) = $inner->robust_req('GetProperty', $id, $class, 'AnyPropertyType', 0, 64, 0);
     return unless ref($reply) eq 'ARRAY' && lc($reply->[0] // '') eq "researchos\0researchos\0";
     $app = $id;
@@ -119,8 +143,15 @@ sub host_event {
 }
 sub inner_event {
     my (%e) = @_;
-    if ($e{name} eq 'MapNotify' && !$e{override_redirect}) { app_mapped($e{window}); }
-    if ($e{name} eq 'ConfigureNotify' && $e{window} == $root) { fit_app(); }
+    my $window = $e{window};
+    if ($e{name} eq 'MapNotify' && !$e{override_redirect}) { window_mapped($window); }
+    if ($e{name} eq 'ConfigureNotify') {
+        if ($window == $root) {
+            fit_app();
+            fit_dialog($_) for keys %dialogs;
+        } elsif ($dialogs{$window}) { fit_dialog($window); }
+    }
+    if ($e{name} eq 'UnmapNotify' || $e{name} eq 'DestroyNotify') { delete $dialogs{$window}; }
     if ($e{name} eq 'DestroyNotify' && defined $app && $e{window} == $app) {
         $app = undef;
         $host->UnmapWindow($viewer); # Electron owns its final storage flush and process shutdown.
@@ -128,7 +159,7 @@ sub inner_event {
 }
 
 my (undef, undef, @existing) = $inner->QueryTree($root);
-app_mapped($_) for @existing;
+window_mapped($_) for @existing;
 fit_display();
 my %connections = map { fileno($_->{connection}->fh) => $_ } ($host, $inner);
 my $inputs = IO::Select->new(map { $_->{connection}->fh } ($host, $inner));

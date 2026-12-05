@@ -26,6 +26,7 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:sanity": "playwright test --grep @sanity",
     "test:stress": "vitest run tests/stress && playwright test --grep @stress",
+    "test:linux-picker": "sh scripts/test-linux-picker.sh",
     "test:visual": "playwright test --grep @visual",
     "test:package": "node scripts/packaged-smoke.mjs",
     "check": "npm run lint && npm run typecheck && npm run test:unit && npm run build && npm run test:integration && npm run test:security"

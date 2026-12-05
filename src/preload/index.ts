@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { failure, workspaceReply, workspaceRequestSchema, type WorkspaceAPI, type WorkspaceMethod } from '../contracts/pages';
 import { editorReplies, editorRequests, flushChannel, flushedChannel, type EditorAPI, type EditorMethod } from '../contracts/editor';
+import { libraryRequests, validateLibraryReply, pdfFailure, type LibraryAPI, type LibraryMethod } from '../contracts/library';
 import type { z } from 'zod';
 import {
   denied, grantSchema, infoChannel, inspectSampleChannel, inspectionSchema,
@@ -33,6 +34,15 @@ function editorCall<K extends EditorMethod>(method: K): EditorAPI[K] {
   };
   return call as EditorAPI[K];
 }
+function libraryCall<K extends LibraryMethod>(method:K):LibraryAPI[K] {
+  const call=async (...args:unknown[])=>{
+    if (args.length!==1 || !libraryRequests[method].safeParse(args[0]).success) return pdfFailure('DENIED');
+    try {
+      const reply=validateLibraryReply(method,await ipcRenderer.invoke('researchos:library:'+method,args[0]));
+      return reply.success ? reply.data : pdfFailure('UNAVAILABLE');
+    } catch {return pdfFailure('UNAVAILABLE');}
+  };return call as LibraryAPI[K];
+}
 let beforeClose = async () => true;
 const workspace: WorkspaceAPI = {
   listTree: (...args) => invokeWorkspace('listTree',args), createPage: (...args) => invokeWorkspace('createPage',args),
@@ -46,6 +56,8 @@ const desktop: DesktopAPI = {
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
   editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  library:{list:libraryCall('list'),importPdf:libraryCall('importPdf'),progress:libraryCall('progress'),cancel:libraryCall('cancel'),
+    update:libraryCall('update'),archive:libraryCall('archive'),search:libraryCall('search'),read:libraryCall('read')},
   onCloseRequest: callback => {
     beforeClose = callback;
     return () => { if (beforeClose === callback) beforeClose = async () => true; };

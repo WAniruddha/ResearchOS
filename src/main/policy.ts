@@ -9,6 +9,16 @@ const assets = new Map([
   [entryURL + 'app.css', { name: 'app.css', type: 'text/css; charset=utf-8' }],
 ]);
 
+for (const name of ['pdf.mjs','pdf.worker.mjs','parser.js','PdfReader.js']) {
+  assets.set(entryURL+name,{name,type:'text/javascript; charset=utf-8'});
+}
+assets.set(entryURL+'parser.html',{name:'parser.html',type:'text/html; charset=utf-8'});
+export function registerPdfAssets(names:string[]) {
+  for (const name of names) {
+    if (!/^pdf-assets\/(?:cmaps|standard_fonts|wasm)\/[A-Za-z0-9_-]+\.(?:bcmap|pfb|ttf|js)$/.test(name)) throw new Error('Invalid built-in PDF asset.');
+    assets.set(entryURL+name,{name,type:name.endsWith('.js')?'text/javascript':'application/octet-stream'});
+  }
+}
 // Only the faces shipped by the pinned KaTeX stylesheet can be loaded through the local protocol.
 const mathFaces = [
   'AMS-Regular', 'Caligraphic-Bold', 'Caligraphic-Regular', 'Fraktur-Bold', 'Fraktur-Regular',

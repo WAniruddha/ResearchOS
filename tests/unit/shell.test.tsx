@@ -37,12 +37,12 @@ it('starts on Home with an accessible workspace navigation', () => {
 it('recovers from an unavailable build identity through the named read-only call', async () => {
   const getInfo = vi.fn<DesktopAPI['getInfo']>()
     .mockRejectedValueOnce(new Error('synthetic disconnect'))
-    .mockResolvedValueOnce({ ok: true, data: { profile: 'R04 synthetic', revision: 'b'.repeat(40), version: '0.1.2' } });
+    .mockResolvedValueOnce({ ok: true, data: { profile: 'R05 synthetic', revision: 'b'.repeat(40), version: '0.1.2' } });
   render(<Shell api={{ workspace, getInfo, requestSample: vi.fn(), inspectSample: vi.fn() }} />);
   expect(screen.getByRole('status').textContent).toContain('Checking');
   expect(await screen.findByRole('alert')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('R04 synthetic')).toBeDefined();
+  expect(await screen.findByText('R05 synthetic')).toBeDefined();
   expect(getInfo).toHaveBeenCalledTimes(2);
 });
 

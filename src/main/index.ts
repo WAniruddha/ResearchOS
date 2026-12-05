@@ -10,16 +10,19 @@ import { WorkspaceService } from './workspace-service';
 import { workspaceDirectory } from './storage-paths';
 import { syntheticProfile } from '../domain/workspace';
 import { runFtsProbe } from '../infra/sqlite/probe';
-import { bundledAsset, desktopRequest, entryURL } from './policy';
+import { bundledAsset, desktopRequest, entryURL, registerPdfAssets } from './policy';
 import { maintenanceAction, updateShortcut } from './maintenance';
 import { createDesktopProfile, systemTempDirectory } from './profile';
+import { PdfJobs } from './pdf-jobs';
+import { methods as libraryMethods } from '../contracts/library';
+import { seedLibraryReview } from './pdf-review';
 import { SampleAccess, seedPublicSample } from './samples';
 
-const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src researchos://desktop/pdf-assets/; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 app.enableSandbox();
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
-protocol.registerSchemesAsPrivileged([{ scheme: 'researchos', privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'researchos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 function restrictSession(target: Session) {
   target.setPermissionCheckHandler(() => false);
@@ -52,12 +55,13 @@ async function start() {
   const samples = new SampleAccess(profile.samples);
   const build = buildSchema.parse(JSON.parse(readFileSync(join(__dirname, 'build.json'), 'utf8')));
 
+  registerPdfAssets(JSON.parse(readFileSync(join(__dirname,'pdf-assets.json'),'utf8')));
   const native = runFtsProbe(profile.directory);
   console.log('R01_NATIVE ' + JSON.stringify({ ...native, electron: process.versions.electron, node: process.versions.node }));
 
   const demo = !!reviewParent && process.env.RESEARCHOS_EDITOR_DEMO === '1';
   const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
-    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r04-demo' : '')), demo);
+    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r05-demo' : '')), demo);
   const info = { ...build, profile: syntheticProfile, ...(demo ? { reviewPage: storage.reviewPage() } : {}) };
   app.once('will-quit', event => {
     event.preventDefault();
@@ -87,7 +91,13 @@ async function start() {
       webviewTag: false, spellcheck: false,
     },
   });
+  const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
   const contents = win.webContents;
+  contents.on('did-start-navigation',(_event,_url,_inPlace,isMainFrame)=>{if(isMainFrame) jobs.revoke();});
+  contents.once('destroyed',()=>jobs.revoke());
+  for (const method of libraryMethods) {
+    contents.ipc.handle('researchos:library:'+method,(event,...args:unknown[])=>jobs.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
+  }
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', event => event.preventDefault());
   contents.on('will-frame-navigate', event => event.preventDefault());

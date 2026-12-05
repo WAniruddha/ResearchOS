@@ -1,13 +1,15 @@
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readSync, readdirSync, writeFileSync, type BigIntStats } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { backupInfo, pageSchema } from '../contracts/pages';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
 import { verifyEditorSnapshot } from '../infra/sqlite/documents';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { privateDirectory, regularFile } from './storage-paths';
+
+import { pdfFacts, snapshotBlobs } from './pdf-snapshot';
 
 const manifestSchema = backupInfo.extend({
   format: z.literal(1), schema: z.int().min(1).max(schemaVersion), file: z.literal('workspace.sqlite'),
@@ -61,7 +63,7 @@ function databaseFacts(bytes: Buffer) {
         IS NOT json_object('title',p.title,'parent',p.parent_id,'sortKey',p.sort_key,'archived',p.archived_at)
       LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     if (schema >= 3) verifyEditorSnapshot(db);
-    return { schema, pages, revisions };
+    return { schema, pages, revisions, blobs: schema >= 4 ? pdfFacts(db) : [] };
   } finally { db.close(); }
 }
 
@@ -81,9 +83,11 @@ export async function writeSnapshot(db: Database.Database, directory: string, id
   try { copy.pragma('journal_mode = DELETE'); } finally { copy.close(); }
   flushFile(file);
   const bytes = readManaged(file, storageLimits.bytes);
+  const {blobs,...facts}=databaseFacts(bytes);
+  snapshotBlobs(blobs,dirname(db.name),directory);
   const manifest = manifestSchema.parse({
     format: 1, id, created: new Date().toISOString(), file: 'workspace.sqlite',
-    bytes: bytes.length, sha256: digest(bytes), ...databaseFacts(bytes)
+    bytes: bytes.length, sha256: digest(bytes), ...facts
   });
   writeFileSync(join(directory, 'manifest.json'), JSON.stringify(manifest), { flag: 'wx', mode: 0o600, flush: true });
   return verifySnapshot(directory, id);
@@ -92,14 +96,17 @@ export async function writeSnapshot(db: Database.Database, directory: string, id
 export function readSnapshot(directory: string, id: string) {
   try {
     privateDirectory(directory);
-    if (readdirSync(directory).sort().join('|') !== 'manifest.json|workspace.sqlite') throw new Error('files');
+
     const metadata = readManaged(join(directory, 'manifest.json'), 2048);
     const manifest = manifestSchema.parse(JSON.parse(metadata.toString('utf8')));
     const bytes = readManaged(join(directory, manifest.file), manifest.bytes);
     if (manifest.id !== id || bytes.length !== manifest.bytes || digest(bytes) !== manifest.sha256) throw new Error('digest');
     const facts = databaseFacts(bytes);
     if (facts.schema !== manifest.schema || facts.pages !== manifest.pages || facts.revisions !== manifest.revisions) throw new Error('counts');
-    return { manifest, bytes };
+    const names=(facts.blobs.length ? ['blobs','manifest.json','workspace.sqlite'] : ['manifest.json','workspace.sqlite']);
+    if (readdirSync(directory).sort().join('|')!==names.join('|')) throw new Error('files');
+    snapshotBlobs(facts.blobs,directory,undefined,true);
+    return { manifest, bytes, blobs:facts.blobs };
   } catch { throw new WorkspaceFault('CORRUPT'); }
 }
 

@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export const pdfLimits = { bytes: 16 * 1024 * 1024, chunk: 64 * 1024, pages: 512, pageText: 65536,
+  text: 2 * 1024 * 1024, sources: 500, storage: 256 * 1024 * 1024, hits: 50 } as const;
+const clean = (limit: number) => z.string().max(limit).trim().min(1).regex(/^[^\p{Cc}]+$/u);
+export const metadata = z.strictObject({
+  title: clean(240), authors: z.array(clean(120)).max(32), year: z.int().min(1).max(9999).nullable(),
+  doi: z.string().max(240).trim().transform(value => value.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '').toLowerCase())
+    .pipe(z.string().regex(/^10\.\d{4,9}\/[^\s\p{Cc}]+$/u)).nullable(),
+  reading: z.enum(['unread', 'reading', 'read']), verification: z.enum(['unverified', 'verified']),
+});
+export type Metadata = z.infer<typeof metadata>;
+export function titleFromFile(name: string) {
+  return name.replace(/\.pdf$/i, '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 240).trim() || 'Untitled paper';
+}
+export const pdfErrors = {
+  DENIED: 'PDF operation unavailable.', STALE: 'The paper or profile changed. Reload the library.',
+  BUSY: 'Another workspace operation is in progress.', CANCELLED: 'Import cancelled.',
+  INVALID: 'This PDF is damaged, encrypted or unreadable.', LIMIT: 'This PDF exceeds a library size, page or text limit.',
+  UNAVAILABLE: 'The local PDF store is unavailable.', CONFLICT: 'Another paper already uses that DOI.',
+} as const;
+export class PdfFault extends Error {
+  constructor(readonly code: keyof typeof pdfErrors) { super(pdfErrors[code]); }
+}

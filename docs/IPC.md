@@ -30,3 +30,7 @@ The main process checks each sender, top frame and argument schema. Preload chec
 ## R04 editor
 
 The trusted top frame can read one active normal page, save a validated ordered block list against its expected revision, and query its profile's local FTS index. Results contain page UUIDs and titles. An archived target renders as a broken link. Revisions, links and search update in the same SQLite transaction. The preference API accepts only the light/dark theme. The native close request waits for the renderer to flush, and the main process accepts the reply only from the original frame for its pending request.
+
+## R05 local library
+
+The desktop frame can list papers, request a native PDF chooser, poll or cancel its operation UUID, update metadata at an expected revision, archive a paper, search text, or read a 64 KiB range of a known active source version. Each call validates the active normal profile and schema. An import consumes the chooser result in main. A second request with the same operation UUID shares the receipt. The separate sandboxed parser can read its one staged input once and report sequential pages only. Neither bridge accepts a file path or URL. Workers, fonts and character maps ship with the application. The parser and reader have no PDF scripting or annotation-action interface.

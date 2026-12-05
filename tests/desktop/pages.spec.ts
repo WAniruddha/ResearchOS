@@ -116,6 +116,7 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const) {
         await page.getByLabel('New page title').fill(title);
         await page.getByRole('button', { name: 'Create page' }).click();
         await expect(page.getByRole('heading', { name: title })).toBeVisible();
+        await expect(page.getByRole('textbox', { name: 'Page body' })).toBeEditable();
         await page.getByLabel('Page title', { exact: true }).blur();
         const viewport = await page.evaluate(() => ({
           visible: document.documentElement.clientWidth, content: document.documentElement.scrollWidth, window: innerWidth,

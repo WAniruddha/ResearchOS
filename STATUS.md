@@ -1,6 +1,6 @@
 # Current development status
 
-**R04 is awaiting owner review** on local branch `feat/R04-workspace-editor` at `852c50d34f` (0.1.3). The Linux shortcut opens on Home with the existing review workspace. The owner passed nesting and links/search. The revised equations, window resizing, keyboard switching and autosave recovery passed Linux regression and packaged desktop checks. G2 backup replay passed. Native Windows installation is unverified for this slice. [Review steps and measured results](evidence/R04-2026-12-04-attempt-2.md#review-the-running-desktop)
+**The owner approved R04 build `852c50d34f` (0.1.3) for merge on 5 December 2026.** The Linux editor, packaged desktop and backup recovery checks passed. The GitHub pull request points to the approved application commit. [R04 pull request](https://github.com/WAniruddha/ResearchOS/pull/7) · [Review and approval](evidence/R04-2026-12-04-attempt-2.md#owner-approval)
 
 **R03 is merged and verified on `main` at `b11ae8fbca`.** The owner approved the Linux desktop at `724b427478`. The merged Linux and native Windows builds passed the smoke, sanity and recovery checks. [Merged PR](https://github.com/WAniruddha/ResearchOS/pull/5) · [Post-merge evidence](evidence/R03-2026-12-04-attempt-1.md#merge-and-main-verification)
 

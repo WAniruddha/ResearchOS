@@ -1,9 +1,6 @@
 import { execFile } from 'node:child_process';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
-import { seedLibraryReview } from '../../src/main/pdf-review';
-import { createDesktopProfile } from '../../src/main/profile';
 import { launch } from './launch';
 
 const execute = promisify(execFile);
@@ -20,30 +17,36 @@ async function openPicker(page: Page) {
   }).toBe(true);
 }
 
-test('@linux-picker confirms a selected PDF with Enter and preserves it after Escape', async () => {
+async function clickRow(name: string, clicks: 1 | 2) {
+  const { stdout } = await execute('python3', ['tests/linux/native-picker-row.py', name], { timeout: 9000 });
+  const position = stdout.trim().split(/\s+/);
+  await input('mousemove', ...position, 'click', '--repeat', String(clicks), '--delay', '100', '1');
+}
+
+test('@linux-picker imports displayed PDF rows with Enter and double-click and respects Escape', async () => {
   test.skip(process.env.RESEARCHOS_NATIVE_PICKER_TEST !== '1' || process.platform !== 'linux',
     'The Linux picker runner creates a private X display and session bus for native input.');
-  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const { page, close } = await launch(undefined, { review: true });
   try {
-    const { page, close } = await launch(run, { review: true });
-    try {
-      await page.getByRole('navigation').getByRole('button', { name: 'Library', exact: true }).click();
-      const file = join(seedLibraryReview(run.samples), '01 Field observations.pdf');
+    await page.getByRole('navigation').getByRole('button', { name: 'Library', exact: true }).click();
+    const library = page.getByRole('region', { name: 'Paper library' });
+    const importButton = library.getByRole('button', { name: 'Import PDF', exact: true });
+    await openPicker(page);
+    await clickRow('01 Field observations.pdf', 1);
+    await input('key', '--clearmodifiers', 'Return');
+    await expect(importButton).toBeEnabled();
+    await expect(library.getByRole('status')).toHaveText('PDF imported and indexed.');
+    await expect(library.getByRole('button', { name: '01 Field observations', exact: true })).toBeVisible();
 
-      await openPicker(page);
-      await input('key', '--clearmodifiers', 'ctrl+l');
-      await input('type', '--clearmodifiers', '--', file);
-      await input('key', '--clearmodifiers', 'Return');
-      const library = page.getByRole('region', { name: 'Paper library' });
-      await expect(library.getByRole('button', { name: 'Import PDF', exact: true })).toBeEnabled();
-      await expect(library.getByRole('status')).toHaveText('PDF imported and indexed.');
-      await expect(page.getByRole('button', { name: '01 Field observations', exact: true })).toBeVisible();
+    await openPicker(page);
+    await clickRow('03 Scanned plate.pdf', 2);
+    await expect(importButton).toBeEnabled();
+    await expect(library.getByRole('button', { name: '03 Scanned plate', exact: true })).toBeVisible();
 
-      await openPicker(page);
-      await input('key', '--clearmodifiers', 'Escape');
-      await expect(library.getByRole('button', { name: 'Import PDF', exact: true })).toBeEnabled();
-      await expect(library.getByRole('status')).toHaveText('Import cancelled. To try again, select a PDF and click Open in the file chooser.');
-      await expect(page.locator('tbody tr')).toHaveCount(1);
-    } finally { await close(); }
-  } finally { run.remove(); }
+    await openPicker(page);
+    await input('key', '--clearmodifiers', 'Escape');
+    await expect(importButton).toBeEnabled();
+    await expect(library.getByRole('status')).toHaveText('Import cancelled. To try again, select a PDF and click Open in the file chooser.');
+    await expect(library.locator('tbody tr')).toHaveCount(2);
+  } finally { await close(); }
 });

@@ -270,6 +270,17 @@ test('@e2e validates scans before commit and aligns selections on a rotated page
   } finally { run.remove(); }
 });
 
+test('@sanity an explicit Cancel import ends the operation without prompting for another selection', async () => {
+  const { app, page, close } = await launch();
+  try {
+    await app.evaluate(({ dialog }) => { dialog.showOpenDialog = () => new Promise(() => {}); });
+    await libraryButton(page).click();
+    await page.getByRole('button', { name: 'Import PDF', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancel import', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Paper library' }).getByRole('status')).toHaveText('Import cancelled.');
+  } finally { await close(); }
+});
+
 test('@integration @sanity revokes a pending native picker without waiting for an OS response', async () => {
   const { app, page, close } = await launch();
   try {

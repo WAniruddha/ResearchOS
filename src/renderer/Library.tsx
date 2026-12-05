@@ -33,7 +33,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
   const [page, setPage] = useState(1), [recover, setRecover] = useState(0);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [operation, setOperation] = useState(''), [progress, setProgress] = useState<ImportProgress | null>(null);
   const [query, setQuery] = useState(''), [hits, setHits] = useState<PaperHit[]>([]), [refresh, setRefresh] = useState(0);
-  const active = useRef(true), pending = useRef<{ api: LibraryAPI; profile: string; operation: string } | null>(null);
+  const active = useRef(true), pending = useRef<{ api: LibraryAPI; profile: string; operation: string; cancelledFromLibrary: boolean } | null>(null);
   useEffect(() => { active.current = true; return () => { active.current = false; const job = pending.current; if (job) void job.api.cancel({ profile: job.profile, operation: job.operation }); }; }, []);
   useEffect(() => {
     if (!api || !desktop) return;
@@ -61,17 +61,26 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
   function remember(p: Paper) { setPapers(old => [...old.filter(x => x.id !== p.id), p].sort((a, b) => a.title.localeCompare(b.title))); setRefresh(n => n + 1); }
   async function choose() {
     if (!api || !profile || pending.current) return;
-    const id = crypto.randomUUID(); pending.current = { api, profile, operation: id }; setOperation(id); setProgress(null); setError(''); setMessage('');
+    const id = crypto.randomUUID();
+    const job = { api, profile, operation: id, cancelledFromLibrary: false };
+    pending.current = job; setOperation(id); setProgress(null); setError(''); setMessage('');
     try {
       const r = await api.importPdf({ profile, operation: id }); if (!active.current) return;
       if (!r.ok) {
-        if (r.code === 'CANCELLED') setMessage(r.message + ' To try again, select a PDF and click Open in the file chooser.');
-        else setError(r.message);
+        if (r.code === 'CANCELLED') {
+          setMessage(job.cancelledFromLibrary ? r.message : r.message + ' To try again, select a PDF and click Open in the file chooser.');
+        } else setError(r.message);
         return;
       }
       remember(r.data.paper); setMessage(r.data.duplicate ? 'Duplicate PDF. The existing paper and its metadata were kept.' : 'PDF imported and indexed.');
     } catch { if (active.current) setError('Import could not finish.'); }
     finally { pending.current = null; if (active.current) { setOperation(''); setProgress(null); } }
+  }
+  function cancelImport() {
+    const job = pending.current;
+    if (!job) return;
+    job.cancelledFromLibrary = true;
+    void job.api.cancel({ profile: job.profile, operation: job.operation });
   }
   const current = papers.find(p => p.id === selected);
   function open(id: string, page: number) { setSelected(id); setPage(page); setError(''); setMessage(''); }
@@ -79,7 +88,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
     <div className="library-bar"><button disabled={!profile || !!operation} onClick={() => void choose()}>Import PDF</button>
       <label>Find in library<input type="search" maxLength={160} placeholder="Title or PDF text" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
     {operation && <div role="status">{progress?.phase === 'extracting' ? 'Extracting pages' : 'Importing PDF'} {progress && progress.total > 0 && <progress value={progress.done} max={progress.total} />}
-      <button onClick={() => void api?.cancel({ profile, operation })}>Cancel import</button></div>}
+      <button onClick={cancelImport}>Cancel import</button></div>}
     {message && <p role="status">{message}</p>}{error && <p role="alert">{error} <button onClick={() => setRecover(n => n + 1)}>Reload library</button></p>}
     {query.trim() && <section aria-label="Library search results">{hits.length ? hits.map(h => <button key={h.id + h.page} onClick={() => open(h.id, h.page)}>{h.title} · page {h.page}</button>) : <p>No matching papers</p>}</section>}
     {papers.length ? <div className="papers-wrap"><table><caption>Papers</caption><thead><tr><th>Title</th><th>Authors</th><th>Year</th><th>Reading</th><th>Verification</th></tr></thead>

@@ -23,4 +23,15 @@ export XDG_DATA_HOME="$private/data" XDG_CACHE_HOME="$private/cache"
 export RESEARCHOS_NATIVE_PICKER_TEST=1
 unset WAYLAND_DISPLAY AT_SPI_BUS_ADDRESS
 xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96 -nolisten tcp' \
-  dbus-run-session -- ./node_modules/.bin/playwright test --grep @linux-picker
+  dbus-run-session -- sh -eu -c '
+    dbus-monitor --session --profile "$2" > "$1/portal-calls" &
+    watcher=$!
+    trap "kill $watcher 2>/dev/null || true" EXIT
+    ./node_modules/.bin/playwright test --grep @linux-picker
+    calls=$(grep -c -F OpenFile "$1/portal-calls" || true)
+    if [ "$calls" -ne 3 ]; then
+      echo "Expected three native portal OpenFile calls, observed $calls." >&2
+      exit 1
+    fi
+    echo "Verified all three native portal OpenFile calls."
+  ' sh "$private" "type='method_call',interface='org.freedesktop.portal.FileChooser',member='OpenFile'"

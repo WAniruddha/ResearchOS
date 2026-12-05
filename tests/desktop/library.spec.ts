@@ -269,3 +269,30 @@ test('@e2e validates scans before commit and aligns selections on a rotated page
     } finally { await close(); }
   } finally { run.remove(); }
 });
+
+test('@integration @sanity revokes a pending native picker without waiting for an OS response', async () => {
+  const { app, page, close } = await launch();
+  try {
+    await app.evaluate(({ dialog, ipcMain }) => {
+      dialog.showOpenDialog = () => new Promise(resolve => {
+        ipcMain.once('r05-test-release-picker', () => resolve({ canceled: true, filePaths: [] }));
+      });
+    });
+    const outcome = await page.evaluate(async () => {
+      const api = window.researchOS!.library!;
+      const input = { profile: 'primary', operation: crypto.randomUUID() };
+      const result = api.importPdf(input);
+      const progress = await api.progress(input);
+      const cancellation = await api.cancel(input);
+      const receipt = await Promise.race([result, new Promise<null>(r => setTimeout(() => r(null), 1200))]);
+      return { progress, cancellation, receipt };
+    });
+    expect(outcome).toMatchObject({ progress: { ok: true, data: { phase: 'choosing' } }, cancellation: { ok: true }, receipt: { code: 'CANCELLED' } });
+    // Keep the native promise outstanding while the real app executes its normal quit-and-flush path.
+    await close();
+  } catch (error) {
+    await app.evaluate(({ ipcMain }) => ipcMain.emit('r05-test-release-picker')).catch(() => {});
+    await close().catch(() => {});
+    throw error;
+  }
+});

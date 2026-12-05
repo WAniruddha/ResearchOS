@@ -12,9 +12,33 @@ type Job = { profile: string; abort: AbortController; progress: ImportProgress; 
 export class PdfJobs {
   private receipts = new Map<string, Job>();
   private current: Job | undefined;
+  private pickerOpen = false;
   constructor(private readonly win: BrowserWindow, private readonly storage: WorkspaceService, private readonly samples: string,
     private readonly choose: (...args: [BrowserWindow, Electron.OpenDialogOptions]) => Promise<Electron.OpenDialogReturnValue> = (win, opts) => dialog.showOpenDialog(win, opts)) { }
   revoke() { this.current?.abort.abort(); this.current = undefined; this.receipts.clear(); }
+  private async chooseFile(signal: AbortSignal) {
+    aborted(signal);
+    if (this.pickerOpen) throw new PdfFault('BUSY');
+    const choice = this.choose(this.win, {
+      title: 'Import PDF', defaultPath: this.samples, filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
+      properties: ['openFile', 'dontAddToRecent'],
+    });
+    this.pickerOpen = true;
+    const settled = choice.finally(() => { this.pickerOpen = false; });
+    let revoke: () => void = () => {};
+    const revoked = new Promise<never>((_resolve, reject) => {
+      revoke = () => reject(new PdfFault('CANCELLED'));
+      signal.addEventListener('abort', revoke, { once: true });
+    });
+    try {
+      const selected = await Promise.race([settled, revoked]);
+      aborted(signal);
+      if (selected.canceled || selected.filePaths.length !== 1) throw new PdfFault('CANCELLED');
+      return selected.filePaths[0]!;
+    } finally {
+      signal.removeEventListener('abort', revoke);
+    }
+  }
   async handle(trusted: boolean, url: string | undefined, method: LibraryMethod, args: unknown[]) {
     if (!trusted || url !== entryURL || args.length !== 1) return pdfFailure('DENIED');
     const input = libraryRequest.safeParse({ method, data: args[0] });
@@ -37,13 +61,8 @@ export class PdfJobs {
         const job = { id: data.operation, profile: data.profile, abort, progress: { phase: 'choosing', done: 0, total: 0 } as ImportProgress, result: Promise.resolve(undefined) as Promise<unknown> };
         this.current = job; this.receipts.set(data.operation, job);
         job.result = this.storage.importPdf(async () => {
-          const choice = await this.choose(this.win, {
-            title: 'Import PDF', defaultPath: this.samples,
-            filters: [{ name: 'PDF documents', extensions: ['pdf'] }], properties: ['openFile', 'dontAddToRecent']
-          });
-          aborted(abort.signal);
-          if (choice.canceled || choice.filePaths.length !== 1) throw new PdfFault('CANCELLED');
-          const result = await store.import(choice.filePaths[0]!, abort.signal,
+          const file = await this.chooseFile(abort.signal);
+          const result = await store.import(file, abort.signal,
             (file, signal, tick) => extractPdf(this.win.webContents.session, file, signal, tick), p => { job.progress = p; });
           return { ok: true, data: result };
         }).finally(() => { job.progress = { phase: 'complete', done: 1, total: 1 }; });

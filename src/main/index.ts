@@ -93,7 +93,8 @@ async function start() {
   });
   const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
   const contents = win.webContents;
-  contents.on('did-start-navigation',(_event,_url,_inPlace,isMainFrame)=>{if(isMainFrame) jobs.revoke();});
+  app.on('before-quit', () => jobs.revoke());
+  contents.on('did-start-navigation', event => { if (event.isMainFrame) jobs.revoke(); });
   contents.once('destroyed',()=>jobs.revoke());
   for (const method of libraryMethods) {
     contents.ipc.handle('researchos:library:'+method,(event,...args:unknown[])=>jobs.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
@@ -150,7 +151,7 @@ async function start() {
       event.senderFrame?.url !== entryURL || typeof saved !== 'boolean') return;
     clearTimeout(timeout);
     cancelClose();
-    if (saved) { mayClose = true; win.close(); }
+    if (saved) { mayClose = true; jobs.revoke(); win.close(); }
   });
   await win.loadURL(entryURL);
   win.show();

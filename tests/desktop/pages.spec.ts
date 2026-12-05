@@ -1,5 +1,6 @@
+import { captureStable } from './stable-image';
 import { expect, test } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDesktopProfile } from '../../src/main/profile';
 import { launch } from './launch';
@@ -123,15 +124,7 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const) {
         }));
         expect(viewport.window).toBe(width);
         expect(viewport.content).toBe(viewport.visible);
-        const options = { animations: 'disabled' as const, mask: [page.getByLabel(/^Build /)] };
-        const image = await page.screenshot(options);
-        expect((await page.screenshot(options)).equals(image)).toBe(true);
-        const name = 'pages-' + theme + '-' + width + 'x' + height + '.png';
-        const dir = join('test-results', 'visual', process.platform);
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(join(dir, name), image);
-        const approved = join('tests', 'desktop', 'baselines', process.platform, name);
-        if (existsSync(approved)) expect(image.equals(readFileSync(approved))).toBe(true);
+        await captureStable(page,'pages-'+theme+'-'+width+'x'+height+'.png');
       } finally { await close(); }
     });
   }

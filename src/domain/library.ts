@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-export const pdfLimits = { bytes: 16 * 1024 * 1024, chunk: 64 * 1024, pages: 512, pageText: 65536,
-  text: 2 * 1024 * 1024, sources: 500, storage: 256 * 1024 * 1024, hits: 50 } as const;
+export const restrictedPdfMarkers = ['RO_SYNTH_RESTRICTED_9482', 'SYNTHETIC-RESTRICTED-101'] as const;
+export const pdfLimits = {
+  imagePixels: 40_000_000, bytes: 16 * 1024 * 1024, chunk: 64 * 1024, pages: 512, pageText: 65536,
+  text: 2 * 1024 * 1024, sources: 500, storage: 256 * 1024 * 1024, hits: 50
+} as const;
 const clean = (limit: number) => z.string().max(limit).trim().min(1).regex(/^[^\p{Cc}]+$/u);
 export const metadata = z.strictObject({
   title: clean(240), authors: z.array(clean(120)).max(32), year: z.int().min(1).max(9999).nullable(),
@@ -16,6 +19,7 @@ export function titleFromFile(name: string) {
 export const pdfErrors = {
   DENIED: 'PDF operation unavailable.', STALE: 'The paper or profile changed. Reload the library.',
   BUSY: 'Another workspace operation is in progress.', CANCELLED: 'Import cancelled.',
+  ARCHIVED: 'Duplicate PDF. The existing paper is archived and remains outside search.',
   INVALID: 'This PDF is damaged, encrypted or unreadable.', LIMIT: 'This PDF exceeds a library size, page or text limit.',
   UNAVAILABLE: 'The local PDF store is unavailable.', CONFLICT: 'Another paper already uses that DOI.',
 } as const;

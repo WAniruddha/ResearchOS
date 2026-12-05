@@ -6,6 +6,8 @@ CREATE TABLE sources(
   id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, authors_json TEXT NOT NULL, year INTEGER, doi TEXT UNIQUE,
   reading TEXT NOT NULL, verification TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
   archived_at TEXT, ai_eligible INTEGER NOT NULL DEFAULT 0 CHECK(ai_eligible=0)) STRICT;
+CREATE TABLE source_revisions(source_id TEXT NOT NULL REFERENCES sources(id),revision INTEGER NOT NULL,
+  metadata_json TEXT NOT NULL,origin TEXT NOT NULL CHECK(origin IN ('import','human')),created_at TEXT NOT NULL,PRIMARY KEY(source_id,revision)) STRICT;
 CREATE TABLE source_versions(
   id TEXT PRIMARY KEY NOT NULL, source_id TEXT NOT NULL UNIQUE REFERENCES sources(id),
   blob_hash TEXT NOT NULL UNIQUE REFERENCES blobs(hash), page_count INTEGER NOT NULL CHECK(page_count BETWEEN 1 AND 512),

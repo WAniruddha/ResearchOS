@@ -69,6 +69,7 @@ test('@visual @e2e shows loading, an empty tree, a stale title and an explicit r
     await page.screenshot({ path: join(dir, 'pages-empty.png') });
     await page.getByLabel('New page title').fill('Fixture');
     await page.getByRole('button', { name: 'Create page' }).click();
+    await expect(page.getByRole('textbox', { name: 'Page body' })).toBeEditable();
     await page.getByLabel('Page title', { exact: true }).fill('My draft');
     const data = await page.evaluate(async () => {
       const api = window.researchOS!.workspace;

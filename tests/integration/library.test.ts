@@ -107,3 +107,71 @@ it('keeps metadata revisions, protects tombstones and recovers a verified orphan
     expect(readdirSync(join(run.directory, 'blobs'))).toEqual([hash + '.pdf']);
   } finally { pages.close(); run.remove(); }
 });
+
+it('adds metadata history to the first PDF schema and restores its verified pre-upgrade snapshot', async () => {
+  const { default: Database } = await import('better-sqlite3');
+  const { randomUUID } = await import('node:crypto');
+  const { unlinkSync } = await import('node:fs');
+  const { WorkspaceService } = await import('../../src/main/workspace-service');
+  const { privateDirectory } = await import('../../src/main/storage-paths');
+  const { entryURL } = await import('../../src/main/policy');
+  const { verifySnapshot } = await import('../../src/main/snapshots');
+  const { migrate } = await import('../../src/infra/sqlite/migrations');
+  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const root = privateDirectory(join(run.directory, 'workspace'), true);
+  try {
+    const empty = await WorkspaceService.open(root);
+    await empty.close();
+    const primary = join(root, 'profiles', 'primary'), file = join(primary, 'workspace.sqlite');
+    // Replace only the empty database created by this disposable fixture.
+    unlinkSync(file);
+    const old = new Database(file), id = randomUUID(), version = randomUUID();
+    const original = Buffer.from('%PDF-1.4\nFirst checkpoint\n%%EOF\n');
+    const hash = createHash('sha256').update(original).digest('hex');
+    try {
+      migrate(old, 4);
+      old.prepare("INSERT INTO blobs VALUES(?,?,'application/pdf',?)").run(hash, original.length, 'blobs/' + hash + '.pdf');
+      old.prepare("INSERT INTO sources(id,title,authors_json,reading,verification,revision) VALUES(?,'Edited census','[]','read','verified',3)").run(id);
+      old.prepare('INSERT INTO source_versions VALUES(?,?,?,?,?)').run(version, id, hash, 1, new Date().toISOString());
+      old.prepare("INSERT INTO source_pages VALUES(?,0,'Marsh census','text')").run(version);
+      old.exec("INSERT INTO pdf_fts(rowid,body) SELECT rowid,text FROM source_pages");
+      writeFileSync(join(privateDirectory(join(primary, 'blobs'), true), hash + '.pdf'), original);
+    } finally { old.close(); }
+    const service = await WorkspaceService.open(root);
+    try {
+      const state = await service.handle(true, entryURL, 'listTree', []);
+      if (!state.ok || state.data.needsRecovery) throw Error('First PDF schema did not migrate');
+      const snapshot = state.data.backups[0]!.id;
+      expect(verifySnapshot(join(root, 'snapshots', snapshot), snapshot).schema).toBe(4);
+      const working = service.libraryStore('primary');
+      expect(working.list()[0]).toMatchObject({ id, revision: 3, verification: 'verified' });
+      working.update(id, 3, { title: 'Later census', authors: [], doi: null, year: null, reading: 'read', verification: 'verified' });
+      const restored = await service.handle(true, entryURL, 'restoreBackup', ['primary', snapshot]);
+      if (!restored.ok) throw Error(restored.code);
+      const copy = service.libraryStore(restored.data.profile);
+      expect(copy.search('marsh')).toEqual([{ id, title: 'Edited census', page: 1 }]);
+      expect(copy.read(version, 0)).toEqual(new Uint8Array(original));
+    } finally { await service.close(); }
+    const upgraded = new Database(file, { readonly: true });
+    try {
+      expect(upgraded.prepare('SELECT revision,origin FROM source_revisions ORDER BY revision').all()).toEqual([
+        { revision: 3, origin: 'migration' }, { revision: 4, origin: 'human' }]);
+    } finally { upgraded.close(); }
+  } finally { run.remove(); }
+});
+
+it('includes preserved crash orphans in the managed-byte limit', async () => {
+  const { openSync, closeSync, ftruncateSync } = await import('node:fs');
+  const { pdfLimits } = await import('../../src/domain/library');
+  const run = createDesktopProfile(undefined, [process.cwd()]), pages = new PageStore(join(run.directory, 'workspace.sqlite'));
+  try {
+    const store = new LibraryStore(pages.db, run.directory), dir = join(run.directory, 'blobs');
+    for (let i = 0; i < pdfLimits.storage / pdfLimits.bytes; i++) {
+      const fd = openSync(join(dir, i.toString(16).padStart(64, '0') + '.pdf'), 'wx');
+      try { ftruncateSync(fd, pdfLimits.bytes); } finally { closeSync(fd); }
+    }
+    const paper = join(run.samples, 'new.pdf'); writeFileSync(paper, '%PDF-1.4\nquota\n%%EOF');
+    await expect(store.import(paper, new AbortController().signal, async () => ['new'], () => { })).rejects.toMatchObject({ code: 'LIMIT' });
+    expect(store.list()).toEqual([]); expect(readdirSync(dir)).toHaveLength(16);
+  } finally { pages.close(); run.remove(); }
+});

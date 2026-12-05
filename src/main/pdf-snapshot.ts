@@ -8,14 +8,15 @@ import { blobName, checkedBlob } from './pdf-files';
 import { privateDirectory } from './storage-paths';
 
 export type BlobFact = { hash: string; size: number };
-export function pdfFacts(db: Database.Database): BlobFact[] {
+export function pdfFacts(db: Database.Database, schema: number): BlobFact[] {
   const rows = db.prepare(selectPaper).all().map(unpack);
   if (rows.length > pdfLimits.sources || rows.reduce((n, r) => n + r.bytes, 0) > pdfLimits.storage ||
     rows.length !== db.prepare('SELECT count(*) FROM blobs').pluck().get() || rows.length !== db.prepare('SELECT count(*) FROM sources').pluck().get()) throw new WorkspaceFault('CORRUPT');
-  if (db.prepare(`SELECT 1 FROM sources s WHERE s.revision IS NOT (SELECT max(revision) FROM source_revisions WHERE source_id=s.id)
+  if (schema >= 5 && db.prepare(`SELECT 1 FROM sources s WHERE s.revision IS NOT (SELECT max(revision) FROM source_revisions WHERE source_id=s.id)
     OR (SELECT metadata_json FROM source_revisions WHERE source_id=s.id AND revision=s.revision) IS NOT
       json_object('title',s.title,'authors',json(s.authors_json),'year',s.year,'doi',s.doi,'reading',s.reading,'verification',s.verification,'archived',s.archived_at)
-    OR s.revision<>(SELECT count(*) FROM source_revisions WHERE source_id=s.id) LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
+    OR (SELECT max(revision)-min(revision)+1<>count(*) FROM source_revisions WHERE source_id=s.id)
+    OR (SELECT min(revision) FROM source_revisions WHERE source_id=s.id)>1 AND (SELECT origin FROM source_revisions WHERE source_id=s.id ORDER BY revision LIMIT 1)<>'migration' LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
   if (db.prepare(`SELECT 1 FROM source_versions v LEFT JOIN source_pages p ON p.version_id=v.id GROUP BY v.id
     HAVING count(p.rowid)<>v.page_count OR min(p.page_index)<>0 OR max(p.page_index)<>v.page_count-1 OR max(length(p.text))>?
     OR sum(length(p.text))>? LIMIT 1`).get(pdfLimits.pageText, pdfLimits.text) ||

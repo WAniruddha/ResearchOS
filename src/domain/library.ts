@@ -19,6 +19,7 @@ export function titleFromFile(name: string) {
 export const pdfErrors = {
   DENIED: 'PDF operation unavailable.', STALE: 'The paper or profile changed. Reload the library.',
   BUSY: 'Another workspace operation is in progress.', CANCELLED: 'Import cancelled.',
+  SESSION_LIMIT: 'Close and reopen ResearchOS to import again. This window has reached its import receipt limit.',
   ARCHIVED: 'Duplicate PDF. The existing paper is archived and remains outside search.',
   INVALID: 'This PDF is damaged, encrypted or unreadable.', LIMIT: 'This PDF exceeds a library size, page or text limit.',
   UNAVAILABLE: 'The local PDF store is unavailable.', CONFLICT: 'Another paper already uses that DOI.',

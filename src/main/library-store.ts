@@ -45,15 +45,19 @@ export class LibraryStore {
         if (old.archived) throw new PdfFault('ARCHIVED');
         return { paper: this.byId(old.id), duplicate: true };
       }
-      const limits = this.db.prepare('SELECT count(*) AS count,coalesce(sum(size),0) AS bytes FROM blobs').get() as { count: number; bytes: number };
-      if (limits.count >= pdfLimits.sources || limits.bytes + staged.size > pdfLimits.storage) throw new PdfFault('LIMIT');
+      // Orphans from an interrupted publish still occupy profile capacity.
+      const files = readdirSync(this.directory).filter(name => /^[a-f0-9]{64}\.pdf$/.test(name));
+      const exists = files.includes(blobName(staged.hash));
+      const bytes = files.reduce((sum, name) => sum + regularFile(join(this.directory, name), true)!.size, 0);
+      if (files.length + Number(!exists) > pdfLimits.sources || bytes + (exists ? 0 : staged.size) > pdfLimits.storage) {
+        throw new PdfFault('LIMIT');
+      }
       progress({ phase: 'extracting', done: 0, total: 0 });
       const pages = await extract(staged, signal, (done, total) => progress({ phase: 'extracting', done, total }));
       aborted(signal);
       if (!pages.length || pages.length > pdfLimits.pages || pages.some(p => typeof p !== 'string' || p.length > pdfLimits.pageText) ||
         pages.reduce((n, p) => n + p.length, 0) > pdfLimits.text) throw new PdfFault('LIMIT');
       if (pages.some(p => restrictedPdfMarkers.some(marker => p.includes(marker)))) throw new PdfFault('DENIED');
-      const exists = regularFile(final, false);
       const id = this.newId(), version = this.newId();
       this.db.transaction(() => {
         // A crash may have published the original just before the SQLite transaction committed.

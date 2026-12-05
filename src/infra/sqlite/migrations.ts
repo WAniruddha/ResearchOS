@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { WorkspaceFault } from '../../domain/pages';
 
-import { librarySchema } from './library-schema';
+import { libraryHistorySchema, librarySchema } from './library-schema';
 
 const applicationId = 0x52534f53;
 export const migrations = [
@@ -32,6 +32,7 @@ export const migrations = [
    CREATE VIRTUAL TABLE search_fts USING fts5(title,body,tokenize='unicode61');
    INSERT INTO search_fts(rowid,title,body) SELECT rowid,title,'' FROM pages WHERE archived_at IS NULL;`,
   librarySchema,
+  libraryHistorySchema,
 ] as const;
 export const schemaVersion = migrations.length;
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

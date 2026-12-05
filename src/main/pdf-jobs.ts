@@ -31,7 +31,7 @@ export class PdfJobs {
           return await existing.result;
         }
         if (method !== 'importPdf') return pdfFailure('STALE');
-        if (this.receipts.size >= 4096) return pdfFailure('LIMIT');
+        if (this.receipts.size >= 4096) return pdfFailure('SESSION_LIMIT');
         if (this.current && this.current.progress.phase !== 'complete') return pdfFailure('BUSY');
         const abort = new AbortController();
         const job = { id: data.operation, profile: data.profile, abort, progress: { phase: 'choosing', done: 0, total: 0 } as ImportProgress, result: Promise.resolve(undefined) as Promise<unknown> };

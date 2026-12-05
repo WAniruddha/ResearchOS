@@ -63,7 +63,7 @@ function databaseFacts(bytes: Buffer) {
         IS NOT json_object('title',p.title,'parent',p.parent_id,'sortKey',p.sort_key,'archived',p.archived_at)
       LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     if (schema >= 3) verifyEditorSnapshot(db);
-    return { schema, pages, revisions, blobs: schema >= 4 ? pdfFacts(db) : [] };
+    return { schema, pages, revisions, blobs: schema >= 4 ? pdfFacts(db,schema) : [] };
   } finally { db.close(); }
 }
 

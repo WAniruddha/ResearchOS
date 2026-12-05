@@ -93,7 +93,7 @@ async function start() {
   });
   const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
   const contents = win.webContents;
-  app.on('before-quit', () => jobs.revoke());
+  app.on('before-quit', () => jobs.cancelActive());
   contents.on('did-start-navigation', event => { if (event.isMainFrame) jobs.revoke(); });
   contents.once('destroyed',()=>jobs.revoke());
   for (const method of libraryMethods) {

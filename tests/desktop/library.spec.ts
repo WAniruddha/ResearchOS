@@ -296,3 +296,37 @@ test('@integration @sanity revokes a pending native picker without waiting for a
     throw error;
   }
 });
+
+test('@integration preserves receipts after a vetoed quit and retries a temporarily busy picker', async () => {
+  const run=createDesktopProfile(undefined,[process.cwd()]),fixtures=seedLibraryReview(run.samples);
+  const {app,page,close}=await launch(run);
+  try {
+    const input=await page.evaluate(()=>({profile:'primary',operation:crypto.randomUUID()}));
+    await choose(app,join(fixtures,'01 Field observations.pdf'));
+    const initial=await page.evaluate(input=>window.researchOS!.library!.importPdf(input),input);
+    expect(initial.ok).toBe(true);
+    await page.evaluate(()=>{window.researchOS!.onCloseRequest!(async()=>{
+      document.body.dataset.quitRequest='received';return document.body.dataset.allowQuit==='yes';
+    });});
+    await app.evaluate(({app})=>{setTimeout(()=>app.quit(),10);});
+    await expect(page.locator('body')).toHaveAttribute('data-quit-request','received');
+    await choose(app,null);
+    expect(await page.evaluate(input=>window.researchOS!.library!.importPdf(input),input)).toEqual(initial);
+    await app.evaluate(({dialog,ipcMain})=>{dialog.showOpenDialog=()=>new Promise(resolve=>{
+      ipcMain.once('r05-release-busy',()=>resolve({canceled:true,filePaths:[]}));
+    });});
+    const next=await page.evaluate(async()=>{
+      const api=window.researchOS!.library!,first={profile:'primary',operation:crypto.randomUUID()},next={profile:'primary',operation:crypto.randomUUID()};
+      const active=api.importPdf(first);await api.progress(first);await api.cancel(first);await active;
+      return {next,busy:await api.importPdf(next)};
+    });
+    expect(next.busy).toMatchObject({code:'BUSY'});
+    await app.evaluate(({ipcMain})=>ipcMain.emit('r05-release-busy'));
+    await choose(app,join(fixtures,'03 Scanned plate.pdf'));
+    expect((await page.evaluate(input=>window.researchOS!.library!.importPdf(input),next.next)).ok).toBe(true);
+  } finally {
+    await page.evaluate(()=>{document.body.dataset.allowQuit='yes';});
+    await app.evaluate(({ipcMain})=>ipcMain.emit('r05-release-busy'));
+    try {await close();} finally {run.remove();}
+  }
+});

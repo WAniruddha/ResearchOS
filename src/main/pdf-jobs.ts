@@ -15,10 +15,10 @@ export class PdfJobs {
   private pickerOpen = false;
   constructor(private readonly win: BrowserWindow, private readonly storage: WorkspaceService, private readonly samples: string,
     private readonly choose: (...args: [BrowserWindow, Electron.OpenDialogOptions]) => Promise<Electron.OpenDialogReturnValue> = (win, opts) => dialog.showOpenDialog(win, opts)) { }
-  revoke() { this.current?.abort.abort(); this.current = undefined; this.receipts.clear(); }
+  cancelActive() { this.current?.abort.abort(); }
+  revoke() { this.cancelActive(); this.current = undefined; this.receipts.clear(); }
   private async chooseFile(signal: AbortSignal) {
     aborted(signal);
-    if (this.pickerOpen) throw new PdfFault('BUSY');
     const choice = this.choose(this.win, {
       title: 'Import PDF', defaultPath: this.samples, filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
       properties: ['openFile', 'dontAddToRecent'],
@@ -56,7 +56,7 @@ export class PdfJobs {
         }
         if (method !== 'importPdf') return pdfFailure('STALE');
         if (this.receipts.size >= 4096) return pdfFailure('SESSION_LIMIT');
-        if (this.current && this.current.progress.phase !== 'complete') return pdfFailure('BUSY');
+        if (this.pickerOpen || (this.current && this.current.progress.phase !== 'complete')) return pdfFailure('BUSY');
         const abort = new AbortController();
         const job = { id: data.operation, profile: data.profile, abort, progress: { phase: 'choosing', done: 0, total: 0 } as ImportProgress, result: Promise.resolve(undefined) as Promise<unknown> };
         this.current = job; this.receipts.set(data.operation, job);

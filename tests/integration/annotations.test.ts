@@ -8,6 +8,43 @@ import { LibraryStore } from '../../src/main/library-store';
 import { createDesktopProfile } from '../../src/main/profile';
 import { syntheticPdf } from '../../src/main/pdf-review';
 import { textAnchor } from '../../src/domain/annotations';
+import { storageLimits } from '../../src/domain/pages';
+
+it('retains a near-capacity R05 paper and its original schema when the annotation upgrade cannot fit', async () => {
+  const { default: Database } = await import('better-sqlite3');
+  const { migrate } = await import('../../src/infra/sqlite/migrations');
+  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const file = join(run.directory, 'workspace.sqlite');
+  let revision = 0;
+  try {
+    const old = new Database(file);
+    try {
+      migrate(old, 5);
+      const library = new LibraryStore(old, run.directory);
+      const sample = join(run.samples, 'Original.pdf');
+      writeFileSync(sample, syntheticPdf(['Observation']));
+      const { paper } = await library.import(sample, new AbortController().signal, async () => ['Observation'], () => {});
+      const authors = Array.from({length:32}, (_, i) => 'Synthetic contributor ' + i + 'x'.repeat(90));
+      revision = library.update(paper.id, 1, {title:'Original',authors,year:null,doi:null,reading:'unread',verification:'unverified'}).revision;
+      const pageSize = Number(old.pragma('page_size', {simple:true}));
+      const maxPages = Math.floor(storageLimits.bytes / pageSize);
+      const append = old.prepare(`INSERT INTO source_revisions SELECT source_id,?,metadata_json,origin,created_at
+        FROM source_revisions WHERE source_id=? AND revision=2`);
+      old.transaction(() => {
+        while (Number(old.pragma('page_count', {simple:true})) < maxPages - 4) append.run(++revision, paper.id);
+        old.prepare('UPDATE sources SET revision=? WHERE id=?').run(revision, paper.id);
+      })();
+      expect(Number(old.pragma('page_count', {simple:true})) * pageSize).toBeLessThanOrEqual(storageLimits.bytes);
+    } finally { old.close(); }
+    expect(() => new PageStore(file, true)).toThrow('storage limit');
+    const retained = new Database(file, {readonly:true});
+    try {
+      expect(inspectVersion(retained)).toBe(5);
+      expect(retained.prepare('SELECT title,revision FROM sources').get()).toEqual({title:'Original',revision});
+      expect(retained.prepare('SELECT count(*) FROM source_revisions').pluck().get()).toBe(revision);
+    } finally { retained.close(); }
+  } finally { run.remove(); }
+}, 30000);
 
 it('reopens the exact original, keeps human notes separate, exports verified bytes and rejects altered evidence', async () => {
   const root = createDesktopProfile(undefined, [process.cwd()]);

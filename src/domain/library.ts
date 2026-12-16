@@ -17,6 +17,8 @@ export function titleFromFile(name: string) {
   return name.replace(/\.pdf$/i, '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 240).trim() || 'Untitled paper';
 }
 export const pdfErrors = {
+  ANCHOR: 'The selected passage could not be verified against the original.',
+  SOURCE: 'The original PDF is missing or its SHA-256 does not match.',
   DENIED: 'PDF operation unavailable.', STALE: 'The paper or profile changed. Reload the library.',
   BUSY: 'Another workspace operation is in progress.', CANCELLED: 'Import cancelled.',
   SESSION_LIMIT: 'Close and reopen ResearchOS to import again. This window has reached its import receipt limit.',

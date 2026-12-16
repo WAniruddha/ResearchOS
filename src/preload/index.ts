@@ -1,3 +1,4 @@
+import { annotationRequests, annotationReply, type AnnotationAPI, type AnnotationMethod } from '../contracts/annotations';
 import { contextBridge, ipcRenderer } from 'electron';
 import { failure, workspaceReply, workspaceRequestSchema, type WorkspaceAPI, type WorkspaceMethod } from '../contracts/pages';
 import { editorReplies, editorRequests, flushChannel, flushedChannel, type EditorAPI, type EditorMethod } from '../contracts/editor';
@@ -43,6 +44,16 @@ function libraryCall<K extends LibraryMethod>(method:K):LibraryAPI[K] {
     } catch {return pdfFailure('UNAVAILABLE');}
   };return call as LibraryAPI[K];
 }
+function annotationCall<K extends AnnotationMethod>(method:K): AnnotationAPI[K] {
+  const invoke=async (...args:unknown[])=>{
+    if (args.length!==1 || !annotationRequests[method].safeParse(args[0]).success) return pdfFailure('DENIED');
+    try {
+      const result=annotationReply(method,await ipcRenderer.invoke('researchos:annotations:'+method,args[0]));
+      return result.success ? result.data : pdfFailure('UNAVAILABLE');
+    } catch { return pdfFailure('UNAVAILABLE'); }
+  };
+  return invoke as AnnotationAPI[K];
+}
 let beforeClose = async () => true;
 const workspace: WorkspaceAPI = {
   listTree: (...args) => invokeWorkspace('listTree',args), createPage: (...args) => invokeWorkspace('createPage',args),
@@ -56,6 +67,8 @@ const desktop: DesktopAPI = {
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
   editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  annotations:{ list:annotationCall('list'),create:annotationCall('create'),resolve:annotationCall('resolve'),move:annotationCall('move'),
+    updateNote:annotationCall('updateNote'),remove:annotationCall('remove'),exportEvidence:annotationCall('exportEvidence') },
   library:{list:libraryCall('list'),importPdf:libraryCall('importPdf'),progress:libraryCall('progress'),cancel:libraryCall('cancel'),
     update:libraryCall('update'),archive:libraryCall('archive'),search:libraryCall('search'),read:libraryCall('read')},
   onCloseRequest: callback => {

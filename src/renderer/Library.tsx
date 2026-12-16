@@ -102,7 +102,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
         const r = await api.archive({ profile, id: current.id, revision: current.revision });
         if (r.ok) { setPapers(old => old.filter(p => p.id !== current.id)); setSelected(''); setRefresh(n => n + 1); setMessage('Paper archived.'); } else setError(r.message);
       }}>Archive paper</button></details>
-      <Suspense fallback={<p role="status">Opening reader…</p>}><PdfReader key={current.version} api={api} profile={profile} paper={current} page={page} onPage={setPage} /></Suspense>
+      <Suspense fallback={<p role="status">Opening reader…</p>}><PdfReader key={current.version} api={api} annotations={desktop?.annotations} profile={profile} paper={current} page={page} onPage={setPage} /></Suspense>
     </article>}
   </section>;
 }

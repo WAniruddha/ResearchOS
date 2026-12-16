@@ -80,3 +80,14 @@ On Linux, use the desktop file chooser portal with its desktop backend. Provisio
 On the Linux review VM, run `npm run build` and `npm run test:linux-picker`. For the native test, the Debian runner also needs `xvfb`, `xauth`, `dbus-daemon`, `dbus-bin`, `xdotool`, `at-spi2-core`, `python3-gi` and `gir1.2-atspi-2.0`. On a private display and D-Bus session, the test locates the generated file rows using accessibility, confirms them with Enter and double-click, cancels the next chooser with Escape and verifies all three portal calls.
 
 The import limits are 16 MiB per original, 512 pages, 65,536 extracted characters per page and 2 Mi characters per document. Embedded rasters are limited to 40 million pixels each and checked during import. Reimporting an archived PDF reports its archived state. The normal profile holds up to 500 originals and 256 MiB of PDF data. A backup includes the verified originals, page index and timestamped metadata revisions. Metadata history stays in the normal profile for its lifetime, subject to the existing 64 MiB SQLite limit. The user-selected PDF stays in place. Reading and verification status are independent, and new papers start unread and unverified. The standard regression commands above include the R05 tests. The PDF stress case runs three independent profiles, each containing 100 synthetic ten-page PDFs.
+
+## R06 PDF highlights and notes
+
+Run `npm run demo`. In **Library → Import PDF**, choose **05 Annotation study.pdf** and open the paper. Both pages contain “Same tide marker”. The second page is rotated in the original.
+
+1. Select the phrase on each page and choose **Save highlight** each time. Switch **Order** between **Source reading order** and **Creation order**. In **Manual order**, select a highlight and use **Move earlier** or **Move later**.
+2. Enable **Show next page** and select from the last lines on page i into page ii. For nonadjacent passages, use **Add selection to group** before selecting the next one. **Keyboard selection** also supports Shift+Arrow and Tab to **Save highlight**.
+3. Enter **Your note**, a label and a colour, then choose **Save note**. Reopen the app and select the highlight. Each **Jump to page** button opens its passage. Rotate or zoom to inspect its position. **Notes pane width** adjusts the split on a wide screen.
+4. **Export evidence** creates a new folder in the selected destination. It contains the verified original PDF and an unencrypted JSON file with source metadata, the exact quotes and locators, and the human note.
+
+One highlight can hold 32 fragments and 16,384 UTF-16 units of selected text. Each fragment can hold 128 rectangles and 8,192 UTF-16 units. A profile supports 20,000 fragments. A missing or changed original and an unresolved passage have distinct messages. Backup and restore preserve fragment IDs and manual order.

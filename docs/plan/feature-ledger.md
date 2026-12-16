@@ -7,8 +7,8 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 | R02 | feat/R02-security-foundation | 71c02fc939577538ab11cf63effd818bccf47ce9 | f1d9975510d45cba65644fffd4376066b34c57af | Windows and Linux checks passed | Owner tested Linux · native Windows runner | OWNER_APPROVED · Linux | ab3f9a05370c8e841dc9140fbd1895737d9b87ff · MAIN_VERIFIED |
 | R03 | feat/R03-local-storage | ab3f9a05370c8e841dc9140fbd1895737d9b87ff | 724b42747839f7c82393d00d719db6696e8089d5 | Final Linux smoke, sanity and package passed · native Windows installer passed | Owner reviewed Linux | OWNER_APPROVED · 2026-12-04 | [b11ae8fbca](https://github.com/WAniruddha/ResearchOS/pull/5) · MAIN_VERIFIED |
 | R04 | feat/R04-workspace-editor | 86b1f3beddba3ac5b844769c507be402ad26ae60 | d82519c0eb19d12b1a664c4cbe34fd18b6949d94 (application `852c50d34f`) | Linux regression, package, security, stress and G2 passed. Native Windows installer and offline smoke passed. | Linux desktop reviewed | OWNER_APPROVED · 2026-12-05 | [6395ff2997](https://github.com/WAniruddha/ResearchOS/pull/7) · MAIN_VERIFIED |
-| R05 | feat/R05-pdf-library | fb92a2efd034636a08c248fec975f1d0ad43b6be | 6e90290a3b3f98396c9948d1d0676825509b95e5 | CHECKS_PASSED · Linux regression, native chooser, stress, security and package | Library open · isolated synthetic profile · owner’s paper retained | AWAITING_OWNER_REVIEW | — |
-| R06 | feat/R06-source-annotations | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R05 | feat/R05-pdf-library | fb92a2efd034636a08c248fec975f1d0ad43b6be | 2db4f3f2d12319e4900f91c223dfe66e39112b34 (application `6e90290a3b`) | Linux and Windows checks passed | Owner reviewed Linux Library | OWNER_APPROVED | [fcb9fab153](https://github.com/WAniruddha/ResearchOS/pull/9) · MAIN_VERIFIED |
+| R06 | feat/R06-source-annotations | fcb9fab153ca919cf1b93a18ea7f04257b909bd2 | — | IN_PROGRESS | Pending | Pending | — |
 | R07 | feat/R07-knowledge-graph | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R08 | feat/R08-thesaurus-lab | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R09 | feat/R09-manuscripts-citations | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |

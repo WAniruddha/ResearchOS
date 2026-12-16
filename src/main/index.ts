@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
+import { AnnotationJobs } from './annotation-jobs';
+import { annotationRequests, type AnnotationMethod } from '../contracts/annotations';
 import { randomUUID } from 'node:crypto';
 import { editorRequests, flushedChannel, flushChannel, type EditorMethod } from '../contracts/editor';
 import { readFile } from 'node:fs/promises';
@@ -61,7 +63,7 @@ async function start() {
 
   const demo = !!reviewParent && process.env.RESEARCHOS_EDITOR_DEMO === '1';
   const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
-    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r05-demo' : '')), demo);
+    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r06-demo' : '')), demo);
   const info = { ...build, profile: syntheticProfile, ...(demo ? { reviewPage: storage.reviewPage() } : {}) };
   app.once('will-quit', event => {
     event.preventDefault();
@@ -92,10 +94,15 @@ async function start() {
     },
   });
   const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
+  const annotations=new AnnotationJobs(win,storage);
   const contents = win.webContents;
-  app.on('before-quit', () => jobs.cancelActive());
-  contents.on('did-start-navigation', event => { if (event.isMainFrame) jobs.revoke(); });
-  contents.once('destroyed',()=>jobs.revoke());
+  for (const method of Object.keys(annotationRequests) as AnnotationMethod[]) {
+    contents.ipc.handle('researchos:annotations:'+method,(event,...args:unknown[])=>
+      annotations.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
+  }
+  app.on('before-quit', () => { jobs.cancelActive(); annotations.revoke(); });
+  contents.on('did-start-navigation', event => { if (event.isMainFrame) { jobs.revoke(); annotations.revoke(); } });
+  contents.once('destroyed',()=>{jobs.revoke(); annotations.revoke();});
   for (const method of libraryMethods) {
     contents.ipc.handle('researchos:library:'+method,(event,...args:unknown[])=>jobs.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
   }

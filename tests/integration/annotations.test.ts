@@ -1,0 +1,132 @@
+import { randomUUID, createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { PageStore } from '../../src/infra/sqlite/pages';
+import { inspectVersion } from '../../src/infra/sqlite/migrations';
+import { LibraryStore } from '../../src/main/library-store';
+import { createDesktopProfile } from '../../src/main/profile';
+import { syntheticPdf } from '../../src/main/pdf-review';
+import { textAnchor } from '../../src/domain/annotations';
+
+it('reopens the exact original, keeps human notes separate, exports verified bytes and rejects altered evidence', async () => {
+  const root = createDesktopProfile(undefined, [process.cwd()]);
+  const exported = createDesktopProfile(undefined, [process.cwd()]);
+  const dbPath = join(root.directory, 'workspace.sqlite');
+  let pages = new PageStore(dbPath);
+  try {
+    const strings = ['same phrase and same phrase', 'same phrase twice'];
+    const bytes = syntheticPdf(strings);
+    const sample = join(root.samples, 'observations.pdf'); writeFileSync(sample, bytes);
+    let papers = new LibraryStore(pages.db, root.directory);
+    const { paper } = await papers.import(sample, new AbortController().signal, async () => strings, () => { });
+    const scope = { version: paper.version, hash: paper.hash };
+    const data = strings.map((text, i) => ({ text, label: i ? 'iv' : 'iii', rotation: 0 as const }));
+    await papers.annotations.prepare(paper.version, async () => data);
+    const rects = [{ x: .1, y: .2, width: .25, height: .07 }];
+    const first = { ...textAnchor(strings[0]!, 16, 27), pageIndex: 0, pageLabel: 'iii', rotation: 0 as const, rects };
+    const second = { ...textAnchor(strings[1]!, 0, 11), pageIndex: 1, pageLabel: 'iv', rotation: 0 as const, rects };
+    const id = randomUUID();
+    const create = { ...scope, id, fragments: [second, first], note: 'My reading', label: 'Finding', colour: 'amber' as const };
+    papers.annotations.create(create);
+    const result = papers.annotations.resolve(paper.version, id);
+    expect(result.status).toBe('resolved');
+    expect(result.fragments.map(f => [f.pageIndex, f.start, f.quote])).toEqual([[0, 16, 'same phrase'], [1, 0, 'same phrase']]);
+    expect(new Set(result.fragments.map(f => f.id)).size).toBe(2);
+    papers.annotations.updateNote(paper.version, id, 1, { note: 'My revision', label: 'Evidence', colour: 'teal' });
+    expect(() => papers.annotations.updateNote(paper.version, id, 1, { note: 'stale', label: '', colour: 'amber' })).toThrow();
+    papers.annotations.create(create);
+    const secondId = randomUUID();
+    papers.annotations.create({ ...create, id: secondId, fragments: [second] });
+    // Reconstruct the exact schema that held highlights before manual ordering was added.
+    pages.db.transaction(() => {
+      pages.db.exec('DROP TABLE annotation_order');
+      pages.db.prepare('DELETE FROM schema_migrations WHERE version=7').run();
+      pages.db.pragma('user_version = 6');
+    })();
+    expect(inspectVersion(pages.db)).toBe(6);
+    pages.close(); pages = new PageStore(dbPath); papers = new LibraryStore(pages.db, root.directory);
+    const created = papers.annotations.list(paper.version, 'created', 0).items;
+    const arranged = papers.annotations.list(paper.version, 'manual', 0).items;
+    expect(arranged).toEqual(created);
+    const last = arranged[1]!;
+    papers.annotations.move(paper.version, last.id, last.position, 'earlier');
+    expect(() => papers.annotations.move(paper.version, last.id, last.position, 'earlier')).toThrow();
+    expect(papers.annotations.list(paper.version, 'manual', 0).items[0]!.id).toBe(last.id);
+    expect(papers.annotations.list(paper.version, 'created', 0).items.map(r => r.id)).toEqual(created.map(r => r.id));
+    papers.annotations.remove(paper.version, secondId, 1);
+    expect(papers.annotations.resolve(paper.version, id)).toMatchObject({ status: 'resolved', note: 'My revision', fragments: result.fragments });
+    const dest = join(exported.samples, 'export'); mkdirSync(dest);
+    const folder = papers.annotations.exportTo(paper.version, id, dest);
+    const manifest = JSON.parse(readFileSync(join(dest, folder, 'evidence.json'), 'utf8'));
+    expect(manifest.annotation.id).toBe(id);
+    expect(manifest.source.version).toBe(paper.version);
+    expect(createHash('sha256').update(readFileSync(join(dest, folder, manifest.source.file))).digest('hex')).toBe(paper.hash);
+    expect(readFileSync(sample)).toEqual(bytes);
+    pages.db.prepare('UPDATE annotation_pages SET text=? WHERE version_id=? AND page_index=0').run('same phrase', paper.version);
+    expect(papers.annotations.resolve(paper.version, id).status).toBe('unresolved');
+    expect(() => papers.annotations.exportTo(paper.version, id, dest)).toThrow();
+    writeFileSync(join(root.directory, 'blobs', paper.hash + '.pdf'), Buffer.alloc(bytes.length));
+    expect(papers.annotations.resolve(paper.version, id).status).toBe('hash-mismatch');
+    papers.annotations.remove(paper.version, id, 2);
+    expect(papers.annotations.list(paper.version, 'reading', 0).total).toBe(0);
+    expect(pages.db.prepare('SELECT count(*) FROM annotation_fragments').pluck().get()).toBe(0);
+    expect(existsSync(sample)).toBe(true);
+  } finally { pages.close(); root.remove(); exported.remove(); }
+});
+
+it('migrates a populated R05 library with a verified rollback snapshot and restores annotated evidence independently', async () => {
+  const { default: Database } = await import('better-sqlite3');
+  const { unlinkSync } = await import('node:fs');
+  const { migrate } = await import('../../src/infra/sqlite/migrations');
+  const { WorkspaceService } = await import('../../src/main/workspace-service');
+  const { privateDirectory } = await import('../../src/main/storage-paths');
+  const { verifySnapshot } = await import('../../src/main/snapshots');
+  const { entryURL } = await import('../../src/main/policy');
+  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const root = privateDirectory(join(run.directory, 'workspace'), true);
+  try {
+    const empty = await WorkspaceService.open(root); await empty.close();
+    const primary = join(root, 'profiles', 'primary'), path = join(primary, 'workspace.sqlite');
+    unlinkSync(path);
+    const old = new Database(path);
+    // The injected extractor supplies supplementary characters at both 32-unit context boundaries.
+    const text = '🪶' + 'a'.repeat(31) + 'Observation one' + 'b'.repeat(31) + '🔬';
+    const pdf = syntheticPdf(['Observation one']), original = join(run.samples, 'Previous.pdf');
+    writeFileSync(original, pdf);
+    const paper = await (async () => {
+      try {
+        migrate(old, 5);
+        const library = new LibraryStore(old, primary);
+        return (await library.import(original, new AbortController().signal, async () => [text], () => { })).paper;
+      } finally { old.close(); }
+    })();
+    const service = await WorkspaceService.open(root);
+    try {
+      const listing = await service.handle(true, entryURL, 'listTree', []);
+      if (!listing.ok || listing.data.needsRecovery) throw Error('R05 migration unavailable');
+      const rollback = listing.data.backups[0]!.id;
+      expect(verifySnapshot(join(root, 'snapshots', rollback), rollback).schema).toBe(5);
+      const notes = service.libraryStore('primary').annotations, id = randomUUID();
+      await notes.prepare(paper.version, async () => [{ text, label: '1', rotation: 0 }]);
+      const fragment = { pageIndex: 0, pageLabel: '1', rotation: 0 as const, ...textAnchor(text, 33, 48), rects: [{ x: .1, y: .1, width: .2, height: .04 }] };
+      notes.create({ id, version: paper.version, hash: paper.hash, fragments: [fragment], note: 'RO_SYNTH_', colour: 'teal', label: 'RESTRICTED_9482' });
+      const before = notes.resolve(paper.version, id);
+      expect(before).toMatchObject({ status: 'resolved', fragments: [{ quote: 'Observation one', prefix: 'a'.repeat(31), suffix: 'b'.repeat(31) }] });
+      const saved = await service.handle(true, entryURL, 'createBackup', ['primary']);
+      if (!saved.ok) throw Error(saved.code);
+      const snapshot = saved.data.backups.find(b => b.id !== rollback)!.id;
+      notes.remove(paper.version, id, 1);
+      const copy = await service.handle(true, entryURL, 'restoreBackup', ['primary', snapshot]);
+      if (!copy.ok) throw Error(copy.code);
+      const restored = service.libraryStore(copy.data.profile);
+      expect(restored.annotations.resolve(paper.version, id)).toEqual(before);
+      expect(restored.read(paper.version, 0)).toEqual(new Uint8Array(pdf));
+      const previous = await service.handle(true, entryURL, 'restoreBackup', [copy.data.profile, rollback]);
+      if (!previous.ok) throw Error(previous.code);
+      const pre = service.libraryStore(previous.data.profile);
+      expect(pre.annotations.list(paper.version, 'reading', 0)).toEqual({ items: [], total: 0 });
+      expect(pre.read(paper.version, 0)).toEqual(new Uint8Array(pdf));
+    } finally { await service.close(); }
+  } finally { run.remove(); }
+});

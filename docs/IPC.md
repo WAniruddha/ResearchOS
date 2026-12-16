@@ -34,3 +34,9 @@ The trusted top frame can read one active normal page, save a validated ordered 
 ## R05 local library
 
 The desktop frame can list papers, request a native PDF chooser, poll or cancel its operation UUID, update metadata at an expected revision, archive a paper, search text, or read a 64 KiB range of a known active source version. Each call validates the active normal profile and schema. An import consumes the chooser result in main. A second request with the same operation UUID shares the receipt until top-frame navigation or window closure. A window retains up to 4,096 import receipts. The separate sandboxed parser can read its verified staged input once, sequentially in 64 KiB ranges and report sequential pages only. Neither bridge accepts a file path or URL. Workers, fonts and character maps ship with the application. The parser and reader have no PDF scripting or annotation-action interface.
+
+## R06 annotated evidence
+
+The desktop's `annotations` API lists one source version in reading, creation or manual order. Creation requires a stable annotation UUID, the original's SHA-256, page-level fragments and their exact UTF-16 offsets and context. Main checks the original and the sandboxed parser checks the selected text and rectangles. Resolve reports the original and anchor status. Updating a note or deleting a highlight requires its current note revision. Moving a highlight in manual order requires its current position. Each call is scoped to the active profile.
+
+Export uses the native directory chooser. Main verifies the selected annotation against the original again, then writes the PDF and the JSON record into a new folder. Cancelling the chooser returns a cancellation result.

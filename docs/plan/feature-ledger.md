@@ -1,5 +1,5 @@
 # Feature ledger
-Baseline: docs only. All implementation rows NOT_STARTED, no app/test results. Update one row per ticket and append attempt history; link evidence with exact base/candidate SHA, state and explicit owner approval. R13a/b and R14/R15 sub-slices are optional future subdivisions of parent tickets, not additional P0.
+Planning-branch baseline: docs only; historical rows below are not live implementation status. Consult the ledger and verification evidence on current accepted main for actual progress. Update one row per ticket and append attempt history; link evidence with exact base/candidate SHA, state and explicit owner approval. R13a/b and R14/R15 sub-slices are optional future subdivisions of parent tickets, not additional P0. R16–R20 are optional post-completion tickets; NOT_STARTED is a planning state, not owner implementation approval. When integrating this plan into main, append the new rows without replacing main's current states or attempt history.
 
 | Ticket | Branch | Base SHA | Candidate SHA | Checks | Demo | Owner | Merge SHA / main verification |
 |---|---|---|---|---|---|---|---|
@@ -26,6 +26,11 @@ Baseline: docs only. All implementation rows NOT_STARTED, no app/test results. U
 | R15d | feat/R15-voice-notes | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R15e | feat/R15-advanced-workspace | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R15f | feat/R15-approved-integration | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R16 | feat/R16-evidence-extraction | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R17 | feat/R17-provenance-ledger | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R18 | feat/R18-scientific-lineage | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R19 | feat/R19-experiment-registry | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
+| R20 | feat/R20-living-literature | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 
 ## Attempt history
 Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templates/FEATURE_EVIDENCE.md). Append date, ticket, head/base SHA, previous state, new state, reason, test evidence, user feedback/approval (exact SHA), remaining blockers, merge and main checks. Do not edit earlier failures out of history. No raw/private data or logs.

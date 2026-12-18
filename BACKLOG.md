@@ -18,5 +18,12 @@ Status is maintained in STATUS.md. Each ticket must produce a passing demonstrat
 | R13 AI spike | R12 or G6 plus owner | local-only retrieval on synthetic eligible docs, cited answer or abstain, leak tests and eval baseline; feature flag off by default | P1 |
 | R14 optional features | R12 | simple board/calendar, DOI gateway, nomenclature improvements selected individually | P1 |
 | R15 beyond month one | R12 | vault review, OCR, voice, full databases, integrations, advanced publishing as separate specs | P2 |
+| R16 evidence extraction | R12,G7,R13b | atomic claims with exact eligible source/version/anchor, deterministic quote/number checks, abstain, explicit human review and invalidation | P1 (post-completion, high) |
+| R17 provenance ledger | R12,G7,R16 | append-only local revision/provenance events; trace, supersession, retention, no duplicate raw prompts; verified restore | P1 (post-completion, high) |
+| R18 scientific lineage | R12,G7,R16,R17 | existing graph extended by typed sourced contribution links, stated/inferred distinction, human review and interpretation isolation | P1 (post-completion, high) |
+| R19 experiment registry | R12,G7,R17 | existing Lab extended by frozen design, runs, baselines, deviations, comparable metrics and traceable negative outcomes | P1 (post-completion, high) |
+| R20 living literature | R12,G7,R14b; high-priority decisions; approved egress ADR | opt-in public metadata queue, dedupe, reproducible queries and verified notices; no auto-import or AI approval | P2 (post-completion, medium) |
+
+R16–R20 are optional post-completion updates only: no start before R12 is merged, MAIN_VERIFIED and G7 owner-approved; separate approval for each branch. High-priority R16–R19 before medium R20 unless explicitly deferred. See [feature prompts](docs/plan/feature-prompts.md#optional-post-completion-updates).
 
 For each ticket expand via docs/templates/TICKET.md before coding. Do not create duplicate issue systems. If First Mate is used, refer to these IDs and use its own routing records only for dispatch status.

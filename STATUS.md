@@ -1,6 +1,6 @@
 # Current development status
 
-**R06 is awaiting owner review on Linux.** Application `0e8b60ee28` previews notes in the highlight list and reopens each paper’s most recently saved note. The live **05 Annotation study** reader showed the owner’s saved **Station comparison** edit after a restart and a Home → Library round trip. Linux desktop and packaged checks passed, including a full rerun after a scanned-page timeout. Native Windows verification is pending. [Evidence and reopened note](evidence/R06-2026-12-23-attempt-3.md)
+**The owner approved R06 on Linux and requested the merge.** The tested application is `0e8b60ee28`. The owner confirmed that the saved note reopened in **05 Annotation study**. Linux desktop and package checks passed. Native Windows verification and the merge are pending. R07, the knowledge graph, follows verification on `main`. [Owner review and verification](evidence/R06-2026-12-23-attempt-3.md#owner-approval)
 
 **R05 is merged and verified** at `fcb9fab153`. The merged Linux and native Windows apps passed smoke, sanity, packaging and offline verification. [Merged PR #9](https://github.com/WAniruddha/ResearchOS/pull/9) · [Windows main verification](https://github.com/WAniruddha/ResearchOS/actions/runs/47539265524)
 

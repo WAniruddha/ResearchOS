@@ -9,7 +9,7 @@ const assets = new Map([
   [entryURL + 'app.css', { name: 'app.css', type: 'text/css; charset=utf-8' }],
 ]);
 
-for (const name of ['pdf.mjs','pdf.worker.mjs','parser.js','PdfReader.js']) {
+for (const name of ['pdf.mjs','pdf.worker.mjs','parser.js','PdfReader.js','KnowledgeDiagram.js']) {
   assets.set(entryURL+name,{name,type:'text/javascript; charset=utf-8'});
 }
 assets.set(entryURL+'parser.html',{name:'parser.html',type:'text/html; charset=utf-8'});

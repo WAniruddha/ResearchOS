@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { PageStore } from '../../src/infra/sqlite/pages';
-import { inspectVersion } from '../../src/infra/sqlite/migrations';
+import Database from 'better-sqlite3';
+import { migrate, inspectVersion } from '../../src/infra/sqlite/migrations';
 import { LibraryStore } from '../../src/main/library-store';
 import { createDesktopProfile } from '../../src/main/profile';
 import { syntheticPdf } from '../../src/main/pdf-review';
@@ -50,7 +51,9 @@ it('reopens the exact original, keeps human notes separate, exports verified byt
   const root = createDesktopProfile(undefined, [process.cwd()]);
   const exported = createDesktopProfile(undefined, [process.cwd()]);
   const dbPath = join(root.directory, 'workspace.sqlite');
-  let pages = new PageStore(dbPath);
+  const originalDb = new Database(dbPath);
+  migrate(originalDb, 7);
+  let pages: Pick<PageStore, 'db' | 'close'> = { db: originalDb, close: () => originalDb.close() };
   try {
     const strings = ['same phrase and same phrase', 'same phrase twice'];
     const bytes = syntheticPdf(strings);

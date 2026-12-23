@@ -1,3 +1,4 @@
+import { knowledgeFailure, knowledgeRequests, knowledgeReply, type KnowledgeAPI, type KnowledgeMethod } from '../contracts/knowledge';
 import { annotationRequests, annotationReply, type AnnotationAPI, type AnnotationMethod } from '../contracts/annotations';
 import { contextBridge, ipcRenderer } from 'electron';
 import { failure, workspaceReply, workspaceRequestSchema, type WorkspaceAPI, type WorkspaceMethod } from '../contracts/pages';
@@ -54,6 +55,16 @@ function annotationCall<K extends AnnotationMethod>(method:K): AnnotationAPI[K] 
   };
   return invoke as AnnotationAPI[K];
 }
+function knowledgeCall<K extends KnowledgeMethod>(method: K): KnowledgeAPI[K] {
+  const call = async (...args: unknown[]) => {
+    if (args.length !== 1 || !knowledgeRequests[method].safeParse(args[0]).success) return knowledgeFailure('DENIED');
+    try {
+      const reply = knowledgeReply(method, await ipcRenderer.invoke('researchos:knowledge:' + method, args[0]));
+      return reply.success ? reply.data : knowledgeFailure('UNAVAILABLE');
+    } catch { return knowledgeFailure('UNAVAILABLE'); }
+  };
+  return call as KnowledgeAPI[K];
+}
 let beforeClose = async () => true;
 const workspace: WorkspaceAPI = {
   listTree: (...args) => invokeWorkspace('listTree',args), createPage: (...args) => invokeWorkspace('createPage',args),
@@ -67,6 +78,12 @@ const desktop: DesktopAPI = {
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
   editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), appZoom: editorCall('appZoom'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  knowledge: {
+    nodes: knowledgeCall('nodes'), graph: knowledgeCall('graph'), backlinks: knowledgeCall('backlinks'),
+    saveConcept: knowledgeCall('saveConcept'), archiveConcept: knowledgeCall('archiveConcept'), addEdge: knowledgeCall('addEdge'),
+    reviewEdge: knowledgeCall('reviewEdge'), maps: knowledgeCall('maps'), saveMap: knowledgeCall('saveMap'),
+    matrix: knowledgeCall('matrix'), saveRow: knowledgeCall('saveRow')
+  },
   annotations:{ list:annotationCall('list'),create:annotationCall('create'),resolve:annotationCall('resolve'),move:annotationCall('move'),
     updateNote:annotationCall('updateNote'),remove:annotationCall('remove'),exportEvidence:annotationCall('exportEvidence') },
   library:{list:libraryCall('list'),importPdf:libraryCall('importPdf'),progress:libraryCall('progress'),cancel:libraryCall('cancel'),

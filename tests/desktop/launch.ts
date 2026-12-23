@@ -10,7 +10,7 @@ export const expectedInfo: DesktopInfo = {
   profile: syntheticProfile,
 };
 
-export async function launch(shared?: ReturnType<typeof createSyntheticProfile>, options: {review?: boolean; scale?: number} = {}) {
+export async function launch(shared?: ReturnType<typeof createSyntheticProfile>, options: {review?: boolean; knowledgeReview?: boolean; scale?: number} = {}) {
   const packaged = process.env.R01_PACKAGED === '1';
   const executable = process.platform === 'win32' ? 'ResearchOS.exe' : 'ResearchOS';
   let packagePath = join(process.cwd(), 'out', 'ResearchOS-' + process.platform + '-' + process.arch, executable);
@@ -23,7 +23,7 @@ export async function launch(shared?: ReturnType<typeof createSyntheticProfile>,
   const run = shared ?? createSyntheticProfile(systemTempDirectory(), [process.cwd()]);
   const dispose = () => { if (!shared) run.remove(); };
   const app = await _electron.launch({
-    env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, RESEARCHOS_STORAGE_SCOPE: 'isolated', RESEARCHOS_EDITOR_DEMO: options.review ? '1' : '0', TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
+    env: { ...process.env, RESEARCHOS_REVIEW_PARENT: run.directory, RESEARCHOS_STORAGE_SCOPE: 'isolated', RESEARCHOS_EDITOR_DEMO: options.review || options.knowledgeReview ? '1' : '0', RESEARCHOS_KNOWLEDGE_DEMO: options.knowledgeReview ? '1' : '0', TMP: run.directory, TEMP: run.directory, TMPDIR: run.directory },
     chromiumSandbox: true, timeout: 15_000,
     ...(packaged ? { executablePath: packagePath } : {}),
     args: [...(options.scale ? ['--force-device-scale-factor=' + options.scale] : []), ...(packaged ? [] : ['.'])],
@@ -44,7 +44,11 @@ export async function launch(shared?: ReturnType<typeof createSyntheticProfile>,
     expect(existsSync(run.directory)).toBe(!!shared);
   }
   try {
-    const page = await app.firstWindow();
+    // The curated review validates a fixture PDF in a short-lived parser window during startup.
+    if (options.knowledgeReview) {
+      await expect.poll(() => app.windows().some(page => page.url() === 'researchos://desktop/'), {timeout: 15000}).toBe(true);
+    }
+    const page = options.knowledgeReview ? app.windows().find(page => page.url() === 'researchos://desktop/')! : await app.firstWindow();
     const errors: string[] = [];
     page.on('pageerror', () => errors.push('uncaught renderer error'));
     page.on('crash', () => errors.push('renderer crash'));

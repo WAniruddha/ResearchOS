@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SearchPalette } from './SearchPalette';
 import { AppZoom } from './AppZoom';
 import { Library } from './Library';
-import type { PaperHit } from '../contracts/library';
+import { Knowledge } from './Knowledge';
+import type { KnowledgeTarget, PaperTarget } from './KnowledgeLinks';
 import { Pages } from './Pages';
 import { routes, type Route, type Theme } from '../domain/workspace';
 import type { DesktopAPI, DesktopInfo, SampleName } from '../contracts/desktop';
@@ -75,7 +76,9 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const [palette, setPalette] = useState(false);
   const [requestedPage, setRequestedPage] = useState<{ id: string } | null>(null);
-  const [requestedPaper,setRequestedPaper]=useState<PaperHit|null>(null);
+  const [requestedPaper,setRequestedPaper]=useState<PaperTarget|null>(null);
+  const [knowledgeTarget,setKnowledgeTarget] = useState<KnowledgeTarget|null>(null);
+  const rememberNode = useCallback((id: string, profile: string) => setKnowledgeTarget({ kind: 'node', id, profile }), []);
   const [paperCount,setPaperCount]=useState(0);
   useEffect(()=>{let live=true;if(route==='Home' && api?.library) void (async()=>{const state=await api.workspace.listTree();if(state.ok){const papers=await api.library!.list({profile:state.data.profile});if(live && papers.ok)setPaperCount(papers.data.length);}})().catch(()=>{});return ()=>{live=false;};},[route,api]);
   const navigation = useRef(0);
@@ -85,7 +88,7 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
   async function navigate(next: Route) {
     navigation.current++;
     if (route === 'Pages' && !(await flush.current())) return;
-    setPalette(false); setRequestedPage(null); setRequestedPaper(null); setRoute(next);
+    setPalette(false); setRequestedPage(null); setRequestedPaper(null); setKnowledgeTarget(previous => previous?.kind === 'node' ? previous : null); setRoute(next);
   }
   async function search() {
     const token = navigation.current;
@@ -137,17 +140,18 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
         <button className="theme" aria-label={'Switch to ' + nextTheme + ' theme'}
           onClick={() => { themeTouched.current = true; setTheme(nextTheme); void api?.editor?.setTheme({ theme: nextTheme }); }}><i aria-hidden="true" />{nextTheme === 'dark' ? 'Dark theme' : 'Light theme'}</button></div>
       </header>
-      <main id="content" className={route === 'Pages' || route === 'Library' ? 'workspace-main' : undefined}>
+      <main id="content" className={route === 'Pages' || route === 'Library' || route === 'Knowledge' ? 'workspace-main' : undefined}>
         <div className="page-heading"><RouteIcon route={route} /><h1 ref={heading} tabIndex={-1}>{route}</h1></div>
         {route === 'Home' ? <section aria-label="Collections" className="collections">
-          {(['Pages', 'Library'] as const).map(item => <button className="collection" key={item} onClick={() => void navigate(item)}>
-            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : paperCount ? paperCount+' '+(paperCount===1?'paper':'papers') : 'No papers yet'}</small></span>
+          {(['Pages', 'Library', 'Knowledge'] as const).map(item => <button className="collection" key={item} onClick={() => void navigate(item)}>
+            <RouteIcon route={item} /><span><strong>{item}</strong><small>{item === 'Pages' ? 'Browse pages' : item === 'Knowledge' ? 'Concepts and evidence' : paperCount ? paperCount+' '+(paperCount===1?'paper':'papers') : 'No papers yet'}</small></span>
             <span className="arrow" aria-hidden="true">→</span>
           </button>)}
         </section> : route === 'Pages' ? <Pages api={api?.workspace} editor={api?.editor} flush={flush} requested={requestedPage} /> : route === 'Library' ? <>
-          <Library desktop={api} requested={requestedPaper}/><SampleReview api={api}/>
+          <Library desktop={api} requested={requestedPaper} openKnowledge={target => { setKnowledgeTarget(target); setRoute('Knowledge'); }}/><SampleReview api={api}/>
           <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
-        </> : <section className="empty">
+        </> : route === 'Knowledge' ? <Knowledge desktop={api} theme={theme} target={knowledgeTarget} rememberNode={rememberNode}
+          openPaper={paper => { setRequestedPaper(paper); setRoute('Library'); }} /> : <section className="empty">
           <h2>Sensitive workspace locked</h2><p>Restricted records cannot be opened or stored in this workspace.</p>
           <button className="back" onClick={() => void navigate('Home')}>Return to Home</button>
         </section>}

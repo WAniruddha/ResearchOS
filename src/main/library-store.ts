@@ -1,3 +1,4 @@
+import { KnowledgeStore } from './knowledge-store';
 import { AnnotationStore } from './annotation-store';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
@@ -12,12 +13,14 @@ import { regularFile } from './storage-paths';
 export type ExtractPdf = (staged: StagedPdf, signal: AbortSignal, progress: (page: number, total: number) => void) => Promise<string[]>;
 export class LibraryStore {
   readonly annotations: AnnotationStore;
+  readonly knowledge: KnowledgeStore;
   private readonly directory: string;
   private verified = new Map<string, ReturnType<typeof checkedBlob>>();
   constructor(private readonly db: Database.Database, profile: string,
     private readonly newId: () => string = randomUUID, private readonly now: () => string = () => new Date().toISOString()) {
     this.directory = blobDirectory(profile);
     this.annotations = new AnnotationStore(db,this.directory,newId,now);
+    this.knowledge = new KnowledgeStore(db,this.annotations,now);
     if (db.pragma('quick_check(1)', { simple: true }) !== 'ok' || db.pragma('foreign_key_check', { simple: true }) !== undefined) throw new PdfFault('UNAVAILABLE');
     for (const name of readdirSync(this.directory)) {
       if (/^stage-[0-9a-f-]{36}$/.test(name)) removeManaged(join(this.directory, name));

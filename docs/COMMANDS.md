@@ -93,3 +93,11 @@ Run `npm run demo`. In **Library → Import PDF**, choose **05 Annotation study.
 4. **Export evidence** creates a new folder in the selected destination. It contains the verified original PDF and an unencrypted JSON file with source metadata, the exact quotes and locators, and the human note.
 
 One highlight can hold 32 fragments and 16,384 UTF-16 units of selected text. Each fragment can hold 128 rectangles and 8,192 UTF-16 units. A profile supports 20,000 fragments. A missing or changed original and an unresolved passage have distinct messages. Backup and restore preserve fragment IDs and manual order.
+
+## Knowledge, maps and literature synthesis
+
+Open **Knowledge** to browse papers and concepts. In **Library**, select a saved highlight and choose **Create concept from highlight**. **Save concept** keeps your interpretation alongside a link to the original. **Open source highlight** returns to that exact passage. An archived paper or deleted highlight keeps its citation and shows its status.
+
+Use **Add relationship** on a node to choose its target, type, reason, evidence and status. The default view shows accepted connections. **Show relationships** switches to proposals or rejections. **List only** exposes the same directed connections with keyboard controls. **Maps of content** orders selected papers and concepts. **Synthesis matrix** compares source-linked entries and supports topic filtering.
+
+The synthetic `npm run demo` includes **Shared tide marker** and two linked concepts from **05 Annotation study**. Open **Shared tide marker** to inspect the reasons and source passage. `npm run test:stress` includes the 1,000-node, 5,000-edge workload.

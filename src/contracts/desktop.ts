@@ -54,6 +54,7 @@ export type GrantReply = z.infer<typeof grantSchema>;
 export type InspectionReply = z.infer<typeof inspectionSchema>;
 
 export interface DesktopAPI {
+  knowledge?: import('./knowledge').KnowledgeAPI;
   annotations?: import('./annotations').AnnotationAPI;
   library?: import('./library').LibraryAPI;
   editor?: import('./editor').EditorAPI;

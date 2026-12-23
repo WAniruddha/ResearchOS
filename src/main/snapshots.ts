@@ -9,6 +9,7 @@ import { verifyEditorSnapshot } from '../infra/sqlite/documents';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { privateDirectory, regularFile } from './storage-paths';
 
+import { verifyKnowledgeSnapshot } from '../infra/sqlite/knowledge-snapshot';
 import { verifyAnnotationSnapshot } from '../infra/sqlite/annotation-records';
 import { pdfFacts, snapshotBlobs } from './pdf-snapshot';
 
@@ -65,6 +66,7 @@ function databaseFacts(bytes: Buffer) {
       LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     if (schema >= 3) verifyEditorSnapshot(db);
     if (schema >= 6) verifyAnnotationSnapshot(db, schema);
+    if (schema >= 8) verifyKnowledgeSnapshot(db);
     return { schema, pages, revisions, blobs: schema >= 4 ? pdfFacts(db,schema) : [] };
   } finally { db.close(); }
 }

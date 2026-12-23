@@ -7,7 +7,7 @@ const source = z.strictObject({ profile: profileId, version: uuid });
 const target = source.extend({ id: uuid });
 const offset = z.int().min(0).max(annotationLimits.profileFragments);
 export const annotationRequests = {
-  list: source.extend({ order: annotationOrder, offset: z.union([offset, z.literal('last-note')]) }),
+  list: source.extend({ order: annotationOrder, offset: z.union([offset, z.literal('last-note'), z.strictObject({ annotation: uuid })]) }),
   move: target.extend({ position: z.int().positive(), direction: z.enum(['earlier', 'later']) }),
   create: target.extend({ hash: sourceHash, fragments: z.array(fragmentSchema).min(1).max(annotationLimits.fragments), ...noteFields.shape }),
   resolve: target, updateNote: target.extend({ revision: z.int().positive(), ...noteFields.shape }),

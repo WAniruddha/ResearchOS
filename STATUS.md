@@ -1,6 +1,6 @@
 # Current development status
 
-**R06 is in progress following desktop review.** On application `5d437dc05f`, the owner could jump between the two passages and save a note. Reopening the paper from Home hid the note editor and the list showed only the source quotes. The current change addresses finding the saved note again. Native Windows verification is pending. [Previous verification](evidence/R06-2026-12-23-attempt-2.md)
+**R06 is awaiting owner review on Linux.** Application `0e8b60ee28` previews notes in the highlight list and reopens each paper’s most recently saved note. The live **05 Annotation study** reader showed the owner’s saved **Station comparison** edit after a restart and a Home → Library round trip. Linux desktop and packaged checks passed, including a full rerun after a scanned-page timeout. Native Windows verification is pending. [Evidence and reopened note](evidence/R06-2026-12-23-attempt-3.md)
 
 **R05 is merged and verified** at `fcb9fab153`. The merged Linux and native Windows apps passed smoke, sanity, packaging and offline verification. [Merged PR #9](https://github.com/WAniruddha/ResearchOS/pull/9) · [Windows main verification](https://github.com/WAniruddha/ResearchOS/actions/runs/47539265524)
 

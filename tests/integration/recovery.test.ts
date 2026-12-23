@@ -241,3 +241,30 @@ it('upgrades a legacy preference-free catalogue and refuses a table with an unkn
     await expect(WorkspaceService.open(root)).rejects.toThrow('integrity');
   });
 });
+
+it('keeps the saved theme and pages when adding zoom to a version 1 catalogue', async () => {
+  await withWorkspace(async (service, root) => {
+    const id = randomUUID();
+    await ok(service, { method: 'createPage', args: [{ profile: 'primary', id, title: 'Display study', parent: null }] });
+    await service.close();
+    const legacy = new Database(join(root, 'catalog.sqlite'));
+    try {
+      legacy.exec("DROP TABLE preferences; CREATE TABLE preferences(slot INTEGER PRIMARY KEY CHECK(slot=1),theme TEXT NOT NULL CHECK(theme IN ('light','dark'))) STRICT; INSERT INTO preferences VALUES(1,'dark'); PRAGMA user_version=1");
+    } finally { legacy.close(); }
+
+    const upgraded = await WorkspaceService.open(root);
+    const zoom = (action: string) => upgraded.handleEditor(true, entryURL, 'appZoom', [{ action }]);
+    try {
+      expect(zoom('get')).toMatchObject({ data: { percent: 100 } });
+      expect(upgraded.handleEditor(true, entryURL, 'preferences', [{}])).toMatchObject({ data: { theme: 'dark' } });
+      expect(await ok(upgraded, { method: 'listTree', args: [] })).toMatchObject({ pages: [{ id, title: 'Display study' }] });
+      expect(zoom('out')).toMatchObject({ data: { percent: 75 } });
+      expect(zoom('out')).toMatchObject({ data: { percent: 75 } });
+      expect(zoom('400%')).toMatchObject({ code: 'DENIED' });
+      expect(upgraded.handleEditor(false, entryURL, 'appZoom', [{ action: 'in' }])).toMatchObject({ code: 'DENIED' });
+      expect(upgraded.handleEditor(true, entryURL, 'appZoom', [{ action: 'in', percent: 400 }])).toMatchObject({ code: 'DENIED' });
+      upgraded.handleEditor(true, entryURL, 'setTheme', [{ theme: 'light' }]);
+      expect(zoom('get')).toMatchObject({ data: { percent: 75 } });
+    } finally { await upgraded.close(); }
+  });
+});

@@ -70,7 +70,7 @@ test('@e2e @sanity @package-storage saves exact repeated quotes and a cross-page
     await notes(page).getByRole('button', { name: 'Jump to page ii', exact: true }).click();
     await expect(page.getByLabel('PDF page', { exact: true })).toHaveValue('2');
     await page.getByRole('button', { name: 'Rotate clockwise', exact: true }).click();
-    await page.getByLabel('Zoom', { exact: true }).selectOption('150');
+    await page.getByLabel('PDF zoom', { exact: true }).selectOption('150');
     await expect(page.locator('.annotation-overlay').first()).toBeVisible();
     await session.app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, destination);
     await notes(page).getByRole('button', { name: 'Export evidence', exact: true }).click();
@@ -95,6 +95,32 @@ async function openStudy(run: ReturnType<typeof createDesktopProfile>, session: 
 const saveButton = (page: Page) => notes(page).getByRole('button', { name: 'Save highlight', exact: true });
 const savedButton = (page: Page) => notes(page).getByRole('list', { name: 'Saved highlights' }).getByRole('button');
 
+test('@e2e @visual app zoom keeps the note draft, PDF magnification and selected passage', async () => {
+  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const desktop = await launch(run);
+  const { page } = desktop;
+  try {
+    await openStudy(run, desktop);
+    await selectPassage(page, [1, 'Same tide marker']);
+    await saveButton(page).click();
+    const draft = notes(page).getByLabel('Your note', { exact: true });
+    await draft.fill('Keep this draft while resizing.');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Control+Equal');
+    await expect(page.getByRole('button', { name: 'Reset app zoom' })).toHaveText('200%');
+    await expect(draft).toBeFocused();
+    await expect(draft).toHaveValue('Keep this draft while resizing.');
+    await expect(page.getByLabel('PDF zoom', { exact: true })).toHaveValue('100');
+    await notes(page).getByRole('button', { name: 'Jump to page i', exact: true }).click();
+    const glyph = page.getByLabel('Selectable text on page 1', { exact: true }).getByText('Same tide marker', { exact: true });
+    await expect.poll(() => glyph.evaluate(span => {
+      const text = span.getBoundingClientRect();
+      const mark = span.closest('.pdf-sheet')?.querySelector('.annotation-overlay')?.getBoundingClientRect();
+      return !!mark && Math.abs(mark.left - text.left) < 2 && Math.abs(mark.width - text.width) < 2;
+    })).toBe(true);
+    await expect(draft).toHaveValue('Keep this draft while resizing.');
+  } finally { try { await desktop.close(); } finally { run.remove(); } }
+});
+
 test('@e2e each passage in a group jumps to its own location on the same page', async () => {
   const run = createDesktopProfile(undefined, [process.cwd()]);
   const file = join(run.samples, 'Two observations.pdf');
@@ -108,7 +134,7 @@ test('@e2e each passage in a group jumps to its own location on the same page', 
     await page.getByRole('button', { name: 'Import PDF', exact: true }).click();
     await page.getByRole('button', { name: 'Two observations', exact: true }).click();
     await page.getByRole('button', { name: 'Next page', exact: true }).click();
-    await page.getByLabel('Zoom', { exact: true }).selectOption('200');
+    await page.getByLabel('PDF zoom', { exact: true }).selectOption('200');
     await selectPassage(page, [2, 'First observation']);
     await notes(page).getByRole('button', { name: 'Add selection to group' }).click();
     await selectPassage(page, [2, 'Last observation']);
@@ -205,8 +231,8 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [1920, 1080, 'dark']
       await notes(page).getByLabel('Colour', { exact: true }).selectOption('teal');
       await notes(page).getByRole('button', { name: 'Save note', exact: true }).click();
       await expect(page.locator('.annotation-overlay.colour-teal')).toBeVisible();
-      await page.getByLabel('Zoom', { exact: true }).focus();
-      await expect(page.getByLabel('Zoom', { exact: true })).toBeFocused();
+      await page.getByLabel('PDF zoom', { exact: true }).focus();
+      await expect(page.getByLabel('PDF zoom', { exact: true })).toBeFocused();
       await page.locator('.reader').evaluate(el => el.scrollIntoView({ block: 'start' }));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const split = await page.locator('.reader-split').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
@@ -218,7 +244,7 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [1920, 1080, 'dark']
         await resize.focus(); await resize.press('ArrowRight');
         await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(originalWidth);
         await resize.press('ArrowLeft');
-        await page.getByLabel('Zoom', { exact: true }).focus();
+        await page.getByLabel('PDF zoom', { exact: true }).focus();
       } else await expect(resize).toBeHidden();
       await captureStable(page, 'annotation-' + theme + '-' + width + '.png');
       if (width === 720) {
@@ -286,7 +312,7 @@ for (const trial of [1, 2, 3]) test('@stress 5000 annotation fragments and 100 m
       const physical = i % 2 + 1, zoom = [75, 125, 150, 200][i % 4]!;
       const tick = performance.now();
       await notes(page).getByRole('button', { name: 'Jump to page ' + (physical === 1 ? 'i' : 'ii'), exact: true }).click();
-      await page.getByLabel('Zoom', { exact: true }).selectOption(String(zoom));
+      await page.getByLabel('PDF zoom', { exact: true }).selectOption(String(zoom));
       const sheet = page.locator('[data-page="' + physical + '"]');
       const width = Math.ceil((physical === 1 ? 392 : 512) * zoom / 100);
       await expect(sheet.locator('canvas')).toHaveAttribute('width', String(width));

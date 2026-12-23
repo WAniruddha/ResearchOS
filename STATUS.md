@@ -1,6 +1,6 @@
 # Current development status
 
-**R06 is awaiting owner review on Linux.** Application commit `4e04e920e7` on `feat/R06-source-annotations` passed the Linux regression and packaged checks. The reader is open on **05 Annotation study** with a saved two-page highlight and its note. Both reopened after an app restart. Native Windows verification is pending. [Verification and owner walkthrough](evidence/R06-2026-12-16-attempt-1.md)
+**R06 is in progress following desktop review.** The owner requested whole-app zoom buttons and keyboard shortcuts after the maximized Linux review window displayed the interface at half size. The previous Linux application candidate was `4e04e920e7`. Native Windows verification is pending. [Previous verification](evidence/R06-2026-12-16-attempt-1.md)
 
 **R05 is merged and verified** at `fcb9fab153`. The merged Linux and native Windows apps passed smoke, sanity, packaging and offline verification. [Merged PR #9](https://github.com/WAniruddha/ResearchOS/pull/9) · [Windows main verification](https://github.com/WAniruddha/ResearchOS/actions/runs/47539265524)
 

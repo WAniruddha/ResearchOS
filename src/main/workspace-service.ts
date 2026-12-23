@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { failure, profileId, uuid, workspaceRequestSchema, type WorkspaceRequest, type WorkspaceReply, type WorkspaceState } from '../contracts/pages';
 import { editorRequest, type EditorMethod } from '../contracts/editor';
 import { storageLimits, WorkspaceFault } from '../domain/pages';
+import { appZoomLimits } from '../domain/workspace';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { migrateCatalog } from '../infra/sqlite/catalog';
 import { PageStore } from '../infra/sqlite/pages';
@@ -224,6 +225,9 @@ export class WorkspaceService {
     const task=operation();this.importing=task;
     try {return await task;} finally {this.importing=undefined;}
   }
+  appZoomPercent(): number {
+    return (this.catalog.prepare('SELECT zoom FROM preferences WHERE slot=1').pluck().get() as number | undefined) ?? 100;
+  }
   handleEditor(trustedFrame: boolean, url: string | undefined, method: EditorMethod, args: unknown[]) {
     if (!trustedFrame || url !== entryURL || args.length !== 1) return failure('DENIED');
     if (this.pending || this.closing) return failure('BUSY');
@@ -233,8 +237,20 @@ export class WorkspaceService {
       if (!input.success) return failure('DENIED');
       const request = input.data;
       if (request.method === 'preferences' || request.method === 'setTheme') {
-        if (request.method === 'setTheme') this.catalog.prepare('INSERT INTO preferences VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET theme=excluded.theme').run(request.data.theme);
+        if (request.method === 'setTheme') this.catalog.prepare('INSERT INTO preferences(slot,theme) VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET theme=excluded.theme').run(request.data.theme);
         return { ok: true, data: { theme: this.catalog.prepare('SELECT theme FROM preferences WHERE slot=1').pluck().get() ?? 'light' } };
+      }
+      if (request.method === 'appZoom') {
+        const { action } = request.data;
+        const current = this.appZoomPercent();
+        let percent = current;
+        if (action === 'in') percent = Math.min(appZoomLimits.max, current + appZoomLimits.step);
+        if (action === 'out') percent = Math.max(appZoomLimits.min, current - appZoomLimits.step);
+        if (action === 'reset') percent = 100;
+        if (percent !== current) {
+          this.catalog.prepare("INSERT INTO preferences(slot,theme,zoom) VALUES(1,'light',?) ON CONFLICT(slot) DO UPDATE SET zoom=excluded.zoom").run(percent);
+        }
+        return { ok: true, data: { percent } };
       }
       if (request.data.profile !== this.active) return failure('STALE');
       if (!this.pages) return failure('UNAVAILABLE');

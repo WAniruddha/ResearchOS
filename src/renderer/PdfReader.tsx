@@ -80,7 +80,7 @@ export default function PdfReader({ api, annotations, profile, paper, page, onPa
         onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= paper.pages) navigate(n); }} /></label>
       <span>of {paper.pages}{labels?.[page - 1] ? ' · ' + labels[page - 1] : ''}</span>
       <button disabled={page >= paper.pages} onClick={() => navigate(page + 1)}>Next page</button>
-      <label>Zoom <select aria-label="Zoom" value={zoom} onChange={e => { clearSelection(); setZoom(Number(e.target.value)); }}>
+      <label>PDF zoom <select aria-label="PDF zoom" value={zoom} onChange={e => { clearSelection(); setZoom(Number(e.target.value)); }}>
         {[50, 75, 100, 125, 150, 200].map(z => <option key={z} value={z}>{z}%</option>)}</select></label>
       <button onClick={() => { clearSelection(); setTurn((turn + 90) % 360 as Rotation); }}>Rotate clockwise</button>
       {paper.pages > 1 && <label><input type="checkbox" checked={spread} onChange={e => { clearSelection(); setSpread(e.target.checked); }} />Show next page</label>}

@@ -66,7 +66,7 @@ const desktop: DesktopAPI = {
   requestSample: (...args) => invoke(requestSampleChannel, args, grantSchema),
   inspectSample: (...args) => invoke(inspectSampleChannel, args, inspectionSchema),
   workspace,
-  editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
+  editor: { copy: editorCall('copy'), preferences: editorCall('preferences'), setTheme: editorCall('setTheme'), appZoom: editorCall('appZoom'), read: editorCall('read'), save: editorCall('save'), search: editorCall('search') },
   annotations:{ list:annotationCall('list'),create:annotationCall('create'),resolve:annotationCall('resolve'),move:annotationCall('move'),
     updateNote:annotationCall('updateNote'),remove:annotationCall('remove'),exportEvidence:annotationCall('exportEvidence') },
   library:{list:libraryCall('list'),importPdf:libraryCall('importPdf'),progress:libraryCall('progress'),cancel:libraryCall('cancel'),

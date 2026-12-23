@@ -29,7 +29,7 @@ The main process checks each sender, top frame and argument schema. Preload chec
 
 ## R04 editor
 
-The trusted top frame can read one active normal page, save a validated ordered block list against its expected revision, and query its profile's local FTS index. Results contain page UUIDs and titles. An archived target renders as a broken link. Revisions, links and search update in the same SQLite transaction. The preference API accepts only the light/dark theme. The native close request waits for the renderer to flush, and the main process accepts the reply only from the original frame for its pending request.
+The trusted top frame can read one active normal page, save a validated ordered block list against its expected revision, and query its profile's local FTS index. Results contain page UUIDs and titles. An archived target renders as a broken link. Revisions, links and search update in the same SQLite transaction. The preference API accepts the light/dark theme and four app zoom actions (`get`, `in`, `out`, `reset`). The main process saves the bounded percentage in the local preferences catalogue and applies it to the workspace window. The native close request waits for the renderer to flush, and the main process accepts the reply only from the original frame for its pending request.
 
 ## R05 local library
 

@@ -73,7 +73,7 @@ The R04 renderer bundles Tiptap Core and its ProseMirror adapter at 3.35.1 and K
 
 ## R05 PDF library
 
-Run `npm run demo` in the synthetic review environment and open **Library → Import PDF**. The picker starts in the disposable fixture directory. Choose **01 Field observations.pdf** and **02 Same observations.pdf** to see the duplicate receipt. Open the paper, expand **Paper metadata**, edit the fields and save. **Next page** opens the estuary census. Search for **estuary** in Library or with **Ctrl K**, then change **Zoom**. Import **03 Scanned plate.pdf** for the raster-only page and **04 Damaged file.pdf** for the error case.
+Run `npm run demo` in the synthetic review environment and open **Library → Import PDF**. The picker starts in the disposable fixture directory. Choose **01 Field observations.pdf** and **02 Same observations.pdf** to see the duplicate receipt. Open the paper, expand **Paper metadata**, edit the fields and save. **Next page** opens the estuary census. Search for **estuary** in Library or with **Ctrl K**, then change **PDF zoom**. Import **03 Scanned plate.pdf** for the raster-only page and **04 Damaged file.pdf** for the error case.
 
 On Linux, use the desktop file chooser portal with its desktop backend. Provision a Debian 13 review VM with `apt-get install --no-install-recommends xdg-desktop-portal xdg-desktop-portal-gtk` and start the demo in its graphical D-Bus session. Electron’s GTK fallback in 45.6.0 reports a double-click or Enter as Cancel. On a minimal Linux desktop using that fallback, select the PDF once and click **Open**. [Chromium file chooser issue](https://issues.chromium.org/issues/562509446)
 
@@ -82,6 +82,8 @@ On the Linux review VM, run `npm run build` and `npm run test:linux-picker`. For
 The import limits are 16 MiB per original, 512 pages, 65,536 extracted characters per page and 2 Mi characters per document. Embedded rasters are limited to 40 million pixels each and checked during import. Reimporting an archived PDF reports its archived state. The normal profile holds up to 500 originals and 256 MiB of PDF data. A backup includes the verified originals, page index and timestamped metadata revisions. Metadata history stays in the normal profile for its lifetime, subject to the existing 64 MiB SQLite limit. The user-selected PDF stays in place. Reading and verification status are independent, and new papers start unread and unverified. The standard regression commands above include the R05 tests. The PDF stress case runs three independent profiles, each containing 100 synthetic ten-page PDFs.
 
 ## R06 PDF highlights and notes
+
+**App zoom** in the top bar changes the whole window in 25-point steps from 75% to 300%. Click **−** or **+**, or press **Ctrl+−** or **Ctrl++**. **Ctrl+=** also zooms in. Click the percentage or press **Ctrl+0** to return to 100%. The workspace remembers the setting after restart. **PDF zoom** changes only the document inside the reader.
 
 Run `npm run demo`. In **Library → Import PDF**, choose **05 Annotation study.pdf** and open the paper. Both pages contain “Same tide marker”. The second page is rotated in the original.
 

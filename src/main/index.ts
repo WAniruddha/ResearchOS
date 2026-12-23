@@ -133,8 +133,10 @@ async function start() {
   for (const method of Object.keys(editorRequests) as EditorMethod[]) {
     ipcMain.handle('researchos:editor:' + method, (event, ...args: unknown[]) => {
       const frame = event.senderFrame;
-      return storage.handleEditor(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
+      const reply = storage.handleEditor(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
         frame?.url, method, args);
+      if (method === 'appZoom' && 'data' in reply && 'percent' in reply.data) contents.setZoomFactor(reply.data.percent / 100);
+      return reply;
     });
   }
   let mayClose = false;
@@ -161,6 +163,7 @@ async function start() {
     if (saved) { mayClose = true; jobs.revoke(); win.close(); }
   });
   await win.loadURL(entryURL);
+  contents.setZoomFactor(storage.appZoomPercent() / 100);
   win.show();
   console.log('R01_WINDOW_READY ' + JSON.stringify({ ...info, pid: process.pid }));
 }

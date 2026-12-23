@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { WorkspaceFault } from '../../domain/pages';
 
+import { annotationOrderSchema, annotationSchemaSql } from './annotation-schema';
 import { libraryHistorySchema, librarySchema } from './library-schema';
 
 const applicationId = 0x52534f53;
@@ -33,6 +34,8 @@ export const migrations = [
    INSERT INTO search_fts(rowid,title,body) SELECT rowid,title,'' FROM pages WHERE archived_at IS NULL;`,
   librarySchema,
   libraryHistorySchema,
+  annotationSchemaSql,
+  annotationOrderSchema,
 ] as const;
 export const schemaVersion = migrations.length;
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

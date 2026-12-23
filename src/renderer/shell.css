@@ -98,6 +98,18 @@ button:disabled { cursor: default; opacity: .6; }
 
 .header-actions, .editor-bar, .block-options, .palette-heading { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .header-actions kbd { font-size: 11px; color: var(--muted); margin-left: 5px; }
+header { flex-wrap: wrap; }
+.app-zoom { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zoom-buttons { display: inline-flex; }
+.zoom-buttons button {
+  min-width: 32px; min-height: 30px; padding: 4px 7px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums;
+}
+.zoom-buttons button:first-child { border-radius: 5px 0 0 5px; }
+.zoom-buttons button:last-child { border-radius: 0 5px 5px 0; }
+.zoom-buttons button + button { border-inline-start: 0; }
+.zoom-buttons button:hover:enabled { background: var(--hover); }
+.zoom-buttons button:focus-visible { position: relative; }
 .workspace-main { width: min(100%, 1260px); padding: 24px clamp(14px, 2.5vw, 44px); }
 .workspace-main .page-heading { display: flex; align-items: center; gap: 20px; }
 .workspace-main h1 { margin: 0; font-size: 34px; }
@@ -161,4 +173,14 @@ button:disabled { cursor: default; opacity: .6; }
   nav { grid-template-columns: minmax(0, 1fr); }
   .nav-item:last-child { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 7px; }
   .nav-item small { grid-column: 2; margin-left: 0; }
+}
+
+/* A zoomed-in desktop can have a narrower viewport than the minimum native window. */
+@media (max-width: 600px) {
+  .shell { display: block; }
+  aside { padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav { display: flex; flex-wrap: wrap; margin-top: 8px; }
+  .nav-item, .nav-item:last-child { display: flex; gap: 5px; margin: 0; padding: 5px; }
+  .connectivity { margin: 6px 0 0; padding: 0; }
+  .header-actions { min-width: 0; }
 }

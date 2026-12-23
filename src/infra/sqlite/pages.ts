@@ -15,12 +15,16 @@ export class PageStore {
     try {
       if (file !== ':memory:') this.identity = lstatSync(file, { bigint: true });
       if (existing && inspectVersion(this.db) === 0) throw new WorkspaceFault('CORRUPT');
-      migrate(this.db);
       const maxPages = Math.floor(storageLimits.bytes / Number(this.db.pragma('page_size', { simple: true })));
       if (Number(this.db.pragma('max_page_count = ' + maxPages, { simple: true })) > maxPages) throw new WorkspaceFault('LIMIT');
+      migrate(this.db);
       this.db.pragma('journal_mode = WAL');
       this.db.pragma('synchronous = FULL');
-    } catch (error) { this.db.close(); throw error; }
+    } catch (error) {
+      this.db.close();
+      if (error instanceof Database.SqliteError && error.code === 'SQLITE_FULL') throw new WorkspaceFault('LIMIT');
+      throw error;
+    }
   }
   checkIdentity() {
     if (!this.identity) return;

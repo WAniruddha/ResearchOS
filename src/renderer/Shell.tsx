@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SearchPalette } from './SearchPalette';
+import { AppZoom } from './AppZoom';
 import { Library } from './Library';
 import type { PaperHit } from '../contracts/library';
 import { Pages } from './Pages';
@@ -131,7 +132,8 @@ export function Shell({ api = window.researchOS }: { api?: DesktopAPI } = {}) {
     </aside>
     <div className="surface">
       <header><span>Workspace <b aria-hidden="true">/</b> <strong>{route}</strong></span>
-        <div className="header-actions">{route !== 'Sensitive' && <button className="back" onClick={() => void search()}>Search <kbd>Ctrl K</kbd></button>}
+        <div className="header-actions">{api?.editor && <AppZoom api={api.editor} />}
+        {route !== 'Sensitive' && <button className="back" onClick={() => void search()}>Search <kbd>Ctrl K</kbd></button>}
         <button className="theme" aria-label={'Switch to ' + nextTheme + ' theme'}
           onClick={() => { themeTouched.current = true; setTheme(nextTheme); void api?.editor?.setTheme({ theme: nextTheme }); }}><i aria-hidden="true" />{nextTheme === 'dark' ? 'Dark theme' : 'Light theme'}</button></div>
       </header>

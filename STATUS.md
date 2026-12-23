@@ -1,6 +1,8 @@
 # Current development status
 
-**R05 is awaiting owner review** on `feat/R05-pdf-library` at `6e90290a3b`. The Linux Library accepts a double-click or Enter on a PDF. The owner’s imported paper and its two indexed pages survived relaunch. The synthetic review desktop is open at PID `189066`. All applicable Linux checks passed, including the packaged native chooser. Native Windows remains unverified on this branch. [Verification and review steps](evidence/R05-2026-12-05-attempt-2.md)
+**The owner approved R06 on Linux and requested the merge.** The tested application is `0e8b60ee28`. The owner confirmed that the saved note reopened in **05 Annotation study**. Linux desktop and package checks passed. Native Windows verification and the merge are pending. R07, the knowledge graph, follows verification on `main`. [Owner review and verification](evidence/R06-2026-12-23-attempt-3.md#owner-approval)
+
+**R05 is merged and verified** at `fcb9fab153`. The merged Linux and native Windows apps passed smoke, sanity, packaging and offline verification. [Merged PR #9](https://github.com/WAniruddha/ResearchOS/pull/9) · [Windows main verification](https://github.com/WAniruddha/ResearchOS/actions/runs/47539265524)
 
 **R04, the workspace editor and search, is merged and verified on `main` at `6395ff2997`.** The owner approved application build `852c50d34f` and the final PR head `d82519c0eb`, which added one test assertion and review documentation. Linux passed the editor, package and recovery suites. Native Windows installed the merged build and reopened Home offline from the Start menu. [Merged PR #7](https://github.com/WAniruddha/ResearchOS/pull/7) · [Post-merge evidence](evidence/R04-2026-12-04-attempt-2.md#merge-and-main-verification)
 

@@ -9,6 +9,7 @@ import { verifyEditorSnapshot } from '../infra/sqlite/documents';
 import { inspectVersion, schemaVersion } from '../infra/sqlite/migrations';
 import { privateDirectory, regularFile } from './storage-paths';
 
+import { verifyAnnotationSnapshot } from '../infra/sqlite/annotation-records';
 import { pdfFacts, snapshotBlobs } from './pdf-snapshot';
 
 const manifestSchema = backupInfo.extend({
@@ -63,6 +64,7 @@ function databaseFacts(bytes: Buffer) {
         IS NOT json_object('title',p.title,'parent',p.parent_id,'sortKey',p.sort_key,'archived',p.archived_at)
       LIMIT 1`).get()) throw new WorkspaceFault('CORRUPT');
     if (schema >= 3) verifyEditorSnapshot(db);
+    if (schema >= 6) verifyAnnotationSnapshot(db, schema);
     return { schema, pages, revisions, blobs: schema >= 4 ? pdfFacts(db,schema) : [] };
   } finally { db.close(); }
 }

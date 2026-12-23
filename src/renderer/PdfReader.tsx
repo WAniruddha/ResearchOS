@@ -1,15 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnnotationMode, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { type PDFDocumentProxy } from 'pdfjs-dist';
 import type { LibraryAPI, Paper } from '../contracts/library';
 import { openPdf } from './pdf-engine';
 
-export default function PdfReader({ api, profile, paper, page, onPage }: { api: LibraryAPI; profile: string; paper: Paper; page: number; onPage: (page: number) => void }) {
+import type { Annotation, AnnotationAPI } from '../contracts/annotations';
+import { displayLabel, type Fragment, type Rotation } from '../domain/annotations';
+import { fragmentAt, selectedFragments, type SelectablePage } from './pdf-selection';
+import { PdfPage } from './PdfPage';
+import { AnnotationPane } from './AnnotationPane';
+
+// Chromium on Linux disables caret movement in a native readOnly textarea.
+// Keep its native selection commands while vetoing edits to the extracted text.
+function protectPageText(field: HTMLTextAreaElement | null) {
+  if (!field) return;
+  const preventEdit = (event: Event) => event.preventDefault();
+  field.addEventListener('beforeinput', preventEdit);
+  return () => field.removeEventListener('beforeinput', preventEdit);
+}
+
+export default function PdfReader({ api, annotations, profile, paper, page, onPage }: { api: LibraryAPI; annotations: AnnotationAPI | undefined; profile: string; paper: Paper; page: number; onPage: (page: number) => void }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null), [zoom, setZoom] = useState(100);
-  const [status, setStatus] = useState('Loading PDF…'), [error, setError] = useState('');
-  const canvas = useRef<HTMLCanvasElement>(null), layer = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState(''), [labels, setLabels] = useState<string[] | null>(null);
+  const [turn, setTurn] = useState<Rotation>(0), [spread, setSpread] = useState(false);
+  const [paneWidth, setPaneWidth] = useState(32);
+  const [pages, setPages] = useState(new Map<number, SelectablePage>());
+  const [selection, setSelection] = useState<Fragment[]>([]), [selected, setSelected] = useState<Annotation | null>(null);
+  const [selectionError, setSelectionError] = useState(''), [target, setTarget] = useState<Annotation['fragments'][number] | null>(null);
+  const reader = useRef<HTMLElement>(null);
+  const register = useCallback((number: number, model: SelectablePage | null) => {
+    setPages(previous => { const next = new Map(previous); if (model) next.set(number, model); else next.delete(number); return next; });
+  }, []);
   useEffect(() => {
     let active = true, pdf: ReturnType<typeof openPdf> | undefined;
-    setDoc(null); setError(''); setStatus('Loading PDF…');
+    setDoc(null); setError('');
     void (async () => {
       const bytes = new Uint8Array(paper.bytes);
       for (let offset = 0; offset < bytes.length;) {
@@ -19,43 +42,70 @@ export default function PdfReader({ api, profile, paper, page, onPage }: { api: 
         bytes.set(reply.data, offset); offset += reply.data.length;
       }
       pdf = openPdf(bytes); const loaded = await pdf.task.promise;
-      if (active) setDoc(loaded);
+      const pageLabels = await loaded.getPageLabels();
+      if (active) { setDoc(loaded); setLabels(pageLabels); }
     })().catch(() => { if (active) setError('The original PDF could not be verified or opened.'); });
     return () => { active = false; if (pdf) void pdf.close().catch(() => { }); };
   }, [api, profile, paper.version, paper.bytes]);
   useEffect(() => {
-    if (!doc || !canvas.current || !layer.current) return;
-    let live = true;
-    const element = canvas.current, overlay = layer.current;
-    let rendering: ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['render']> | undefined, text: TextLayer | undefined;
-    setError(''); setStatus('Rendering page…');
-    void (async () => {
-      const pdfPage = await doc.getPage(page); if (!live) return;
-      const base = pdfPage.getViewport({ scale: 1 });
-      if (![base.width, base.height].every(n => Number.isFinite(n) && n > 0)) throw Error();
-      const scale = Math.min(zoom / 100, 4096 / base.width, 4096 / base.height, Math.sqrt(8_000_000 / (base.width * base.height)));
-      const viewport = pdfPage.getViewport({ scale });
-      element.width = Math.max(1, Math.ceil(viewport.width)); element.height = Math.max(1, Math.ceil(viewport.height));
-      overlay.replaceChildren(); overlay.style.setProperty('--total-scale-factor', String(viewport.scale * viewport.userUnit));
-      rendering = pdfPage.render({ canvas: element, viewport, annotationMode: AnnotationMode.DISABLE });
-      await rendering.promise; if (!live) return;
-      text = new TextLayer({ textContentSource: pdfPage.streamTextContent(), container: overlay, viewport });
-      await text.render(); if (!live) return;
-      setStatus(overlay.textContent?.trim() ? 'Text selection available. Column reading order may vary.' :
-        'No selectable text on this page. Scanned pages can be viewed here. OCR is unavailable.');
-    })().catch(() => { if (live) setError('This page could not be displayed.'); });
-    return () => { live = false; rendering?.cancel(); text?.cancel(); overlay.replaceChildren(); };
-  }, [doc, page, zoom]);
-  return <section className="reader" aria-label="PDF reader">
+    function capture() {
+      const native = window.getSelection();
+      if (!native || native.isCollapsed) return;
+      try {
+        const fragments = selectedFragments(native, [...pages.values()].sort((a,b) => a.index-b.index));
+        if (fragments.length) { setSelection(fragments); setSelectionError(''); }
+      } catch { setSelection([]); setSelectionError('This selection cannot be anchored. Select a shorter passage with visible text.'); }
+    }
+    document.addEventListener('selectionchange', capture);
+    capture();
+    return () => document.removeEventListener('selectionchange', capture);
+  }, [pages]);
+  const clearSelection = useCallback(() => { window.getSelection()?.removeAllRanges(); setSelection([]); setSelectionError(''); }, []);
+  const navigate = useCallback((number: number) => { clearSelection(); setTarget(null); onPage(number); }, [clearSelection, onPage]);
+  const show = useCallback((annotation: Annotation | null, fragment?: Annotation['fragments'][number]) => {
+    setSelected(annotation);
+    if (fragment && annotation?.status === 'resolved') {
+      navigate(fragment.pageIndex + 1); setTarget(fragment);
+    }
+  }, [navigate]);
+  useEffect(() => {
+    if (!target || !pages.has(target.pageIndex + 1)) return;
+    reader.current?.querySelector('[data-fragment="' + target.id + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [target, pages, selected]);
+  const visible = spread && page < paper.pages ? [page, page + 1] : [page];
+  return <section className="reader" aria-label="PDF reader" ref={reader}>
     <div className="pdf-controls">
-      <button disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous page</button>
+      <button disabled={page <= 1} onClick={() => navigate(page - 1)}>Previous page</button>
       <label>Page <input aria-label="PDF page" type="number" min="1" max={paper.pages} value={page}
-        onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= paper.pages) onPage(n); }} /></label>
-      <span>of {paper.pages}</span><button disabled={page >= paper.pages} onClick={() => onPage(page + 1)}>Next page</button>
-      <label>Zoom <select aria-label="Zoom" value={zoom} onChange={e => setZoom(Number(e.target.value))}>{[50, 75, 100, 125, 150, 200].map(z => <option key={z} value={z}>{z}%</option>)}</select></label>
+        onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= paper.pages) navigate(n); }} /></label>
+      <span>of {paper.pages}{labels?.[page - 1] ? ' · ' + labels[page - 1] : ''}</span>
+      <button disabled={page >= paper.pages} onClick={() => navigate(page + 1)}>Next page</button>
+      <label>PDF zoom <select aria-label="PDF zoom" value={zoom} onChange={e => { clearSelection(); setZoom(Number(e.target.value)); }}>
+        {[50, 75, 100, 125, 150, 200].map(z => <option key={z} value={z}>{z}%</option>)}</select></label>
+      <button onClick={() => { clearSelection(); setTurn((turn + 90) % 360 as Rotation); }}>Rotate clockwise</button>
+      {paper.pages > 1 && <label><input type="checkbox" checked={spread} onChange={e => { clearSelection(); setSpread(e.target.checked); }} />Show next page</label>}
+      {annotations && <label className="pane-width">Notes pane width<input type="range" min="25" max="55" value={paneWidth}
+        aria-valuetext={paneWidth + '%'} onChange={e => setPaneWidth(Number(e.target.value))} /></label>}
     </div>
-    {error ? <p role="alert">{error}</p> : <p role="status">{status}</p>}
-    <div className="pdf-scroll"><div className="pdf-sheet"><canvas ref={canvas} aria-label={'PDF page ' + page} />
-      <div ref={layer} className="pdf-text" aria-label={'Selectable text on page ' + page} /></div></div>
+    <div className="reader-split" style={{ '--notes-width': paneWidth + '%' } as CSSProperties}><div className="reader-source">
+      {error ? <p role="alert">{error}</p> : !doc ? <p role="status">Loading PDF…</p> :
+        <div className="pdf-scroll" tabIndex={0} aria-label="PDF pages">{visible.map(n => <PdfPage key={n}
+          doc={doc} number={n} label={displayLabel(labels, n - 1)} zoom={zoom} turn={turn} register={register}
+          colour={selected?.colour ?? 'amber'} fragments={selected?.status === 'resolved' ? selected.fragments : []} />)}</div>}
+      {annotations && pages.get(page)?.text.trim() && <details className="keyboard-selection"><summary>Keyboard selection</summary>
+        <p>Focus the page text and hold Shift with the arrow keys to select a passage. Tab to Save highlight or Add selection to group.</p>
+        <label> Select text to highlight on page {page}
+          <textarea aria-label={'Select text to highlight on page ' + page} key={page} ref={protectPageText}
+            aria-readonly="true" rows={4} value={pages.get(page)!.text} onChange={e => { e.currentTarget.value = pages.get(page)!.text; }} onSelect={e => {
+            const field = e.currentTarget, model = pages.get(page);
+            if (!model || field.selectionStart === field.selectionEnd) return;
+            try { setSelection([fragmentAt(model, field.selectionStart, field.selectionEnd)]); setSelectionError(''); }
+            catch { setSelection([]); setSelectionError('Select a shorter passage with visible text.'); }
+          }} /></label></details>}
+      {selectionError && <p role="alert">{selectionError}</p>}
+    </div>
+    {annotations && <AnnotationPane api={annotations} profile={profile} paper={paper} selection={selection}
+      clearSelection={clearSelection} selected={selected} show={show} />}
+    </div>
   </section>;
 }

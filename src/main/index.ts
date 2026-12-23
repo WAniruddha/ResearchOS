@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
+import { AnnotationJobs } from './annotation-jobs';
+import { annotationRequests, type AnnotationMethod } from '../contracts/annotations';
 import { randomUUID } from 'node:crypto';
 import { editorRequests, flushedChannel, flushChannel, type EditorMethod } from '../contracts/editor';
 import { readFile } from 'node:fs/promises';
@@ -61,7 +63,7 @@ async function start() {
 
   const demo = !!reviewParent && process.env.RESEARCHOS_EDITOR_DEMO === '1';
   const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
-    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r05-demo' : '')), demo);
+    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r06-demo' : '')), demo);
   const info = { ...build, profile: syntheticProfile, ...(demo ? { reviewPage: storage.reviewPage() } : {}) };
   app.once('will-quit', event => {
     event.preventDefault();
@@ -92,10 +94,15 @@ async function start() {
     },
   });
   const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
+  const annotations=new AnnotationJobs(win,storage);
   const contents = win.webContents;
-  app.on('before-quit', () => jobs.cancelActive());
-  contents.on('did-start-navigation', event => { if (event.isMainFrame) jobs.revoke(); });
-  contents.once('destroyed',()=>jobs.revoke());
+  for (const method of Object.keys(annotationRequests) as AnnotationMethod[]) {
+    contents.ipc.handle('researchos:annotations:'+method,(event,...args:unknown[])=>
+      annotations.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
+  }
+  app.on('before-quit', () => { jobs.cancelActive(); annotations.revoke(); });
+  contents.on('did-start-navigation', event => { if (event.isMainFrame) { jobs.revoke(); annotations.revoke(); } });
+  contents.once('destroyed',()=>{jobs.revoke(); annotations.revoke();});
   for (const method of libraryMethods) {
     contents.ipc.handle('researchos:library:'+method,(event,...args:unknown[])=>jobs.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
   }
@@ -126,8 +133,10 @@ async function start() {
   for (const method of Object.keys(editorRequests) as EditorMethod[]) {
     ipcMain.handle('researchos:editor:' + method, (event, ...args: unknown[]) => {
       const frame = event.senderFrame;
-      return storage.handleEditor(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
+      const reply = storage.handleEditor(!contents.isDestroyed() && event.sender === contents && frame === contents.mainFrame,
         frame?.url, method, args);
+      if (method === 'appZoom' && 'data' in reply && 'percent' in reply.data) contents.setZoomFactor(reply.data.percent / 100);
+      return reply;
     });
   }
   let mayClose = false;
@@ -154,6 +163,7 @@ async function start() {
     if (saved) { mayClose = true; jobs.revoke(); win.close(); }
   });
   await win.loadURL(entryURL);
+  contents.setZoomFactor(storage.appZoomPercent() / 100);
   win.show();
   console.log('R01_WINDOW_READY ' + JSON.stringify({ ...info, pid: process.pid }));
 }

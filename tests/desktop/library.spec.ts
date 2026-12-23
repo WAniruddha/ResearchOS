@@ -44,7 +44,7 @@ test('@e2e @sanity @package-storage imports, edits, deduplicates and reopens the
       await expect(page.getByLabel('DOI', { exact: true })).toHaveValue('10.1234/tides');
       await page.getByRole('button', { name: 'Next page' }).click();
       await expect(page.getByLabel('Selectable text on page 2')).toContainText('Estuary census');
-      await page.getByLabel('Zoom', { exact: true }).selectOption('150');
+      await page.getByLabel('PDF zoom', { exact: true }).selectOption('150');
       await expect(page.locator('.pdf-sheet canvas')).toHaveAttribute('width', '630');
       const list = await page.evaluate(() => window.researchOS!.library!.list({ profile: 'primary' }));
       expect(list.ok && list.data[0]?.hash).toBe(hash);
@@ -133,7 +133,7 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const) for (const t
         };
         await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible(); await capture('table');
         await page.getByRole('button', { name: title, exact: true }).click();
-        await page.getByLabel('Zoom', { exact: true }).selectOption('150');
+        await page.getByLabel('PDF zoom', { exact: true }).selectOption('150');
         await expect(page.getByText(/Text selection available/)).toBeVisible();
         await page.getByLabel('PDF reader', { exact: true }).scrollIntoViewIfNeeded(); await capture('zoom');
         await page.getByRole('button', { name: '03 Scanned plate', exact: true }).click();

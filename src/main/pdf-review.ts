@@ -3,19 +3,20 @@ import { deflateSync } from 'node:zlib';
 import { join } from 'node:path';
 
 // Deterministic ASCII PDF 1.4, including byte offsets, an embedded grayscale raster or selectable text.
-type FixtureOptions = { rotation?: 90 | 180 | 270; actions?: boolean; raster?: [number, number] };
+type FixtureOptions = { rotation?: 90 | 180 | 270; actions?: boolean; raster?: [number, number]; study?: boolean; unnumberedCover?: boolean };
 export function syntheticPdf(lines: readonly string[], scan = false, options: FixtureOptions = {}) {
   const objects: string[] = [];
   const add = (value: string) => objects.push(value);
   const action = options.actions ? ' /OpenAction << /S /JavaScript /JS (app.alert\\(123\\)) >>' : '';
-  add('<< /Type /Catalog /Pages 2 0 R' + action + ' >>');
+  const labelRules = options.unnumberedCover ? '0 << >> 1 << /S /r >>' : options.study ? '0 << /S /r >>' : '';
+  add('<< /Type /Catalog /Pages 2 0 R' + action + (labelRules ? ' /PageLabels << /Nums [' + labelRules + '] >>' : '') + ' >>');
   add('<< /Type /Pages /Count ' + lines.length + ' /Kids [' + lines.map((_, i) => (4 + i * 2) + ' 0 R').join(' ') + '] >>');
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   for (const [i, line] of lines.entries()) {
-    const rotate = options.rotation ? ' /Rotate ' + options.rotation : '';
+    const rotate = options.study && i === 1 ? ' /Rotate 90' : options.rotation ? ' /Rotate ' + options.rotation : '';
     const link = options.actions ? ' /Annots [<< /Type /Annot /Subtype /Link /Rect [32 470 250 508] /A << /S /URI /URI (https://offline.invalid/synthetic) >> >>]' : '';
-    add('<< /Type /Page /Parent 2 0 R' + rotate + link + ' /MediaBox [0 0 420 550] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + (5 + i * 2) + ' 0 R >>');
-    const safe = line.replace(/[^\x20-\x7e]/g, ' ').replace(/([()\\])/g, '\\$1');
+    add('<< /Type /Page /Parent 2 0 R' + rotate + link + (options.study ? ' /CropBox [12 18 404 530]' : '') + ' /MediaBox [0 0 420 550] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + (5 + i * 2) + ' 0 R >>');
+    const safe = line.split('\n').map(part => part.replace(/[^\x20-\x7e]/g, ' ').replace(/([()\\])/g, '\\$1')).join(') Tj 0 -24 Td (');
     let raster = '';
     if (options.raster) {
       const [width, height] = options.raster;
@@ -37,6 +38,7 @@ export function seedLibraryReview(samples: string) {
   const original = syntheticPdf(['Tidal field observations', 'Estuary census at low tide']);
   for (const [name, bytes] of [
     ['01 Field observations.pdf', original], ['02 Same observations.pdf', original],
+    ['05 Annotation study.pdf', syntheticPdf(['Wetland survey\nSame tide marker\nFirst line continues\nacross the reed bed.', 'Same tide marker\nSecond station.'], false, { study: true })],
     ['03 Scanned plate.pdf', syntheticPdf([''], true)], ['04 Damaged file.pdf', Buffer.from('%PDF-1.4\nunreadable synthetic sample')],
   ] as const) writeFileSync(join(dir, name), bytes, { flag: 'wx', mode: 0o600 });
   return dir;

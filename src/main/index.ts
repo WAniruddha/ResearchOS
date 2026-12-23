@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, type Session } from 'electron';
+import { knowledgeRequests, type KnowledgeMethod } from '../contracts/knowledge';
+import { knowledgeCall } from './knowledge-jobs';
 import { AnnotationJobs } from './annotation-jobs';
 import { annotationRequests, type AnnotationMethod } from '../contracts/annotations';
 import { randomUUID } from 'node:crypto';
@@ -17,6 +19,7 @@ import { maintenanceAction, updateShortcut } from './maintenance';
 import { createDesktopProfile, systemTempDirectory } from './profile';
 import { PdfJobs } from './pdf-jobs';
 import { methods as libraryMethods } from '../contracts/library';
+import { seedKnowledgeReview } from './knowledge-review';
 import { seedLibraryReview } from './pdf-review';
 import { SampleAccess, seedPublicSample } from './samples';
 
@@ -63,7 +66,7 @@ async function start() {
 
   const demo = !!reviewParent && process.env.RESEARCHOS_EDITOR_DEMO === '1';
   const storage = await WorkspaceService.open(workspaceDirectory(reviewParent, process.env.RESEARCHOS_STORAGE_SCOPE,
-    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r06-demo' : '')), demo);
+    (app.isPackaged ? 'installed' : app.getAppPath()) + (demo ? ':r07-demo' : '')), demo);
   const info = { ...build, profile: syntheticProfile, ...(demo ? { reviewPage: storage.reviewPage() } : {}) };
   app.once('will-quit', event => {
     event.preventDefault();
@@ -93,9 +96,18 @@ async function start() {
       webviewTag: false, spellcheck: false,
     },
   });
-  const jobs=new PdfJobs(win,storage, demo ? seedLibraryReview(profile.samples) : profile.samples);
+  const samplesDirectory = demo ? seedLibraryReview(profile.samples) : profile.samples;
+  if (demo && process.env.RESEARCHOS_KNOWLEDGE_DEMO === '1') {
+    const review=storage.reviewLibrary();
+    if (review) await seedKnowledgeReview(review.db,review.library,samplesDirectory,isolated);
+  }
+  const jobs=new PdfJobs(win,storage,samplesDirectory);
   const annotations=new AnnotationJobs(win,storage);
   const contents = win.webContents;
+  for (const method of Object.keys(knowledgeRequests) as KnowledgeMethod[]) {
+    contents.ipc.handle('researchos:knowledge:'+method,(event,...args:unknown[]) =>
+      knowledgeCall(storage,event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));
+  }
   for (const method of Object.keys(annotationRequests) as AnnotationMethod[]) {
     contents.ipc.handle('researchos:annotations:'+method,(event,...args:unknown[])=>
       annotations.handle(event.sender===contents && event.senderFrame===contents.mainFrame,event.senderFrame?.url,method,args));

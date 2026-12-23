@@ -107,6 +107,9 @@ export class WorkspaceService {
     } catch (error) { service.pages?.close(); catalog.close(); throw error; }
   }
 
+  reviewLibrary() {
+    if (this.review && this.active === 'primary' && this.pages) return { db: this.pages.db, library: this.libraryStore('primary') };
+  }
   reviewPage() {
     if (!this.review || !this.pages) return;
     return this.active === 'primary' ? seedEditorReview(this.pages) : this.pages.list()[0]?.id;

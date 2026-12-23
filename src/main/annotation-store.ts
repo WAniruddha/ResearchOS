@@ -77,17 +77,20 @@ export class AnnotationStore {
       return id;
     }).immediate();
   }
-  list(version: string, order: AnnotationOrder, requestedOffset: number | 'last-note') {
+  list(version: string, order: AnnotationOrder, requestedOffset: number | 'last-note' | { annotation: string }) {
     this.source(version);
     const by = { reading: 'a.first_page,a.first_offset,a.first_y,a.first_x,a.id', created: 'a.created_at,a.id', manual: 'm.position' }[order];
     let offset = 0;
     let resume: { offset: number; annotation: Annotation } | undefined;
-    if (requestedOffset === 'last-note') {
+    if (typeof requestedOffset !== 'number') {
+      const target = requestedOffset === 'last-note' ? null : requestedOffset.annotation;
+      const condition = target ? 'ranked.id=?' : "trim(n.body, char(9,10,13,32))<>''";
       const latest = this.db.prepare(`SELECT ranked.id,ranked.idx FROM (
         SELECT a.id,row_number() OVER (ORDER BY ${by})-1 AS idx FROM annotations a
         JOIN annotation_order m ON m.annotation_id=a.id WHERE a.version_id=?
       ) ranked JOIN annotation_notes n ON n.annotation_id=ranked.id
-      WHERE trim(n.body, char(9,10,13,32))<>'' ORDER BY n.updated_at DESC,ranked.id LIMIT 1`).get(version) as { id: string; idx: number } | undefined;
+      WHERE ${condition} ORDER BY n.updated_at DESC,ranked.id LIMIT 1`).get(version, ...(target ? [target] : [])) as { id: string; idx: number } | undefined;
+      if (target && !latest) throw new PdfFault('ANCHOR');
       if (latest) {
         offset = Math.floor(latest.idx / annotationLimits.pageSize) * annotationLimits.pageSize;
         resume = { offset, annotation: this.resolve(version, latest.id) };

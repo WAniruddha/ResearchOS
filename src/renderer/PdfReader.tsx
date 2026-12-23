@@ -9,6 +9,9 @@ import { fragmentAt, selectedFragments, type SelectablePage } from './pdf-select
 import { PdfPage } from './PdfPage';
 import { AnnotationPane } from './AnnotationPane';
 
+import type { KnowledgeAPI } from '../contracts/knowledge';
+import type { KnowledgeTarget } from './KnowledgeLinks';
+
 // Chromium on Linux disables caret movement in a native readOnly textarea.
 // Keep its native selection commands while vetoing edits to the extracted text.
 function protectPageText(field: HTMLTextAreaElement | null) {
@@ -18,7 +21,7 @@ function protectPageText(field: HTMLTextAreaElement | null) {
   return () => field.removeEventListener('beforeinput', preventEdit);
 }
 
-export default function PdfReader({ api, annotations, profile, paper, page, onPage }: { api: LibraryAPI; annotations: AnnotationAPI | undefined; profile: string; paper: Paper; page: number; onPage: (page: number) => void }) {
+export default function PdfReader({ api, annotations, profile, paper, page, onPage, knowledge, openKnowledge, requested }: { requested: string | undefined; knowledge: KnowledgeAPI | undefined; openKnowledge: ((target: KnowledgeTarget) => void) | undefined; api: LibraryAPI; annotations: AnnotationAPI | undefined; profile: string; paper: Paper; page: number; onPage: (page: number) => void }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null), [zoom, setZoom] = useState(100);
   const [error, setError] = useState(''), [labels, setLabels] = useState<string[] | null>(null);
   const [turn, setTurn] = useState<Rotation>(0), [spread, setSpread] = useState(false);
@@ -104,7 +107,7 @@ export default function PdfReader({ api, annotations, profile, paper, page, onPa
           }} /></label></details>}
       {selectionError && <p role="alert">{selectionError}</p>}
     </div>
-    {annotations && <AnnotationPane api={annotations} profile={profile} paper={paper} selection={selection}
+    {annotations && <AnnotationPane api={annotations} knowledge={knowledge} openKnowledge={openKnowledge} requested={requested} profile={profile} paper={paper} selection={selection}
       clearSelection={clearSelection} selected={selected} show={show} />}
     </div>
   </section>;

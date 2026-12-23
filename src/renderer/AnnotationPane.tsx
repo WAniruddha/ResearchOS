@@ -3,7 +3,13 @@ import type { Annotation, AnnotationAPI, AnnotationSummary } from '../contracts/
 import { annotationLimits, orderedFragments, type AnnotationOrder, type Fragment, type NoteFields } from '../domain/annotations';
 import type { Paper } from '../contracts/library';
 
+import { ReaderKnowledge, type KnowledgeTarget } from './KnowledgeLinks';
+import type { KnowledgeAPI } from '../contracts/knowledge';
+
 interface Props {
+  knowledge: KnowledgeAPI | undefined;
+  openKnowledge: ((target: KnowledgeTarget) => void) | undefined;
+  requested: string | undefined;
   api: AnnotationAPI;
   profile: string;
   paper: Paper;
@@ -19,8 +25,8 @@ const failures = {
   'hash-mismatch': 'Original PDF hash mismatch. The stored bytes differ from this highlight’s source.',
   'missing-original': 'Original PDF missing. This highlight cannot be opened.'
 };
-export function AnnotationPane({ api, profile, paper, selection, clearSelection, selected, show }: Props) {
-  const [request, setRequest] = useState<{ order: AnnotationOrder; offset: number | 'last-note' }>({ order: 'reading', offset: 'last-note' });
+export function AnnotationPane({ api, profile, paper, selection, clearSelection, selected, show, knowledge, openKnowledge, requested }: Props) {
+  const [request, setRequest] = useState<{ order: AnnotationOrder; offset: number | 'last-note' | { annotation: string } }>({ order: 'reading', offset: requested ? { annotation: requested } : 'last-note' });
   const [{ items, total, offset }, setPage] = useState({ items: [] as AnnotationSummary[], total: 0, offset: 0 });
   const { order } = request;
   const [listing, setListing] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -45,7 +51,7 @@ export function AnnotationPane({ api, profile, paper, selection, clearSelection,
       if (!items.length && offset > 0) { setRequest({ order: request.order, offset: Math.max(0, offset - annotationLimits.pageSize) }); return; }
       setPage({ items, total, offset });
       if (resume && !operation.current) {
-        show(resume.annotation);
+        show(resume.annotation, typeof request.offset === 'object' && resume.annotation.status === 'resolved' ? resume.annotation.fragments[0] : undefined);
         setNote(noteFields(resume.annotation));
       }
       setListing('ready');
@@ -149,6 +155,7 @@ export function AnnotationPane({ api, profile, paper, selection, clearSelection,
       {selected.fragments.map((f, index) => <div key={f.id}><blockquote>{f.quote}</blockquote>
         <button disabled={busy || selected.status !== 'resolved'} onClick={() => void perform(() => open(selected.id, f.id))}>Jump to page {f.pageLabel}
           {selected.fragments.some(other => other.id !== f.id && other.pageIndex === f.pageIndex) && ' · passage ' + (index + 1)}</button></div>)}
+      {knowledge && openKnowledge && <ReaderKnowledge key={selected.id} api={knowledge} profile={profile} annotation={selected} edited={edited} open={openKnowledge} />}
       <p>Evidence exports are unencrypted. Choose a folder for the original PDF, source locators and your note.</p>
       <div className="selection-actions"><button disabled={busy || selected.status !== 'resolved'} onClick={() => void perform(async () => {
         const r = await api.exportEvidence({ profile, version, id: selected.id });
@@ -156,7 +163,7 @@ export function AnnotationPane({ api, profile, paper, selection, clearSelection,
         setMessage(r.data === 'exported' ? 'Evidence exported with the verified original.' : 'Export cancelled.');
       })}>Export evidence</button>
         <button disabled={busy} onClick={() => setConfirmDelete(!confirmDelete)}>Delete highlight</button></div>
-      {confirmDelete && <div><p>Delete this highlight and its note?</p><button disabled={busy} onClick={() => void perform(async () => {
+      {confirmDelete && <div><p>Delete this highlight and its note? Linked concepts will retain a read-only record of the source passage.</p><button disabled={busy} onClick={() => void perform(async () => {
         const r = await api.remove({ profile, version, id: selected.id, revision: selected.revision });
         if (!r.ok) throw Error(r.message);
         show(null); setConfirmDelete(false); setRequest({ order, offset }); setMessage('Highlight deleted.');

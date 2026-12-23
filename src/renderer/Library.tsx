@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { KnowledgeTarget, PaperTarget } from './KnowledgeLinks';
 import type { DesktopAPI } from '../contracts/desktop';
 import type { ImportProgress, LibraryAPI, Paper, PaperHit } from '../contracts/library';
 import { metadata, type Metadata } from '../domain/library';
@@ -27,9 +28,10 @@ function PaperMetadata({ paper, save }: { paper: Paper; save: (value: Metadata) 
     {error && <p role="alert">{error}</p>}<button disabled={busy}>Save metadata</button>
   </form>;
 }
-export function Library({ desktop, requested }: { desktop: DesktopAPI | undefined; requested: PaperHit | null }) {
+export function Library({ desktop, requested, openKnowledge }: { desktop: DesktopAPI | undefined; requested: PaperTarget | null; openKnowledge?: (target: KnowledgeTarget) => void }) {
   const api = desktop?.library;
   const [profile, setProfile] = useState(''), [papers, setPapers] = useState<Paper[]>([]), [selected, setSelected] = useState('');
+  const [sourceRequest,setSourceRequest] = useState<PaperTarget | null>(null);
   const [page, setPage] = useState(1), [recover, setRecover] = useState(0);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [operation, setOperation] = useState(''), [progress, setProgress] = useState<ImportProgress | null>(null);
   const [query, setQuery] = useState(''), [hits, setHits] = useState<PaperHit[]>([]), [refresh, setRefresh] = useState(0);
@@ -47,7 +49,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
     })().catch(() => { if (live) setError('The library could not be loaded.'); });
     return () => { live = false; };
   }, [desktop, api, recover]);
-  useEffect(() => { if (requested) { setSelected(requested.id); setPage(requested.page); } }, [requested]);
+  useEffect(() => { if (requested) { setSourceRequest(requested); setSelected(requested.id); setPage(requested.page); } }, [requested]);
   useEffect(() => {
     let live = true; setHits([]);
     if (api && profile && query.trim()) void api.search({ profile, query }).then(r => { if (live) { if (r.ok) setHits(r.data); else setError(r.message); } });
@@ -83,7 +85,7 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
     void job.api.cancel({ profile: job.profile, operation: job.operation });
   }
   const current = papers.find(p => p.id === selected);
-  function open(id: string, page: number) { setSelected(id); setPage(page); setError(''); setMessage(''); }
+  function open(id: string, page: number) { setSourceRequest(null); setSelected(id); setPage(page); setError(''); setMessage(''); }
   return <section className="library" aria-label="Paper library">
     <div className="library-bar"><button disabled={!profile || !!operation} onClick={() => void choose()}>Import PDF</button>
       <label>Find in library<input type="search" maxLength={160} placeholder="Title or PDF text" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
@@ -94,15 +96,16 @@ export function Library({ desktop, requested }: { desktop: DesktopAPI | undefine
     {papers.length ? <div className="papers-wrap"><table><caption>Papers</caption><thead><tr><th>Title</th><th>Authors</th><th>Year</th><th>Reading</th><th>Verification</th></tr></thead>
       <tbody>{papers.map(p => <tr key={p.id}><td><button onClick={() => open(p.id, 1)}>{p.title}</button></td><td>{p.authors.join(', ') || '—'}</td><td>{p.year ?? '—'}</td><td>{p.reading}</td><td>{p.verification}</td></tr>)}</tbody></table></div> :
       <div className="library-empty"><h2>No papers yet</h2><p>Import a PDF to read it and search its pages offline.</p></div>}
-    {current && api && <article className="paper-detail"><h2>{current.title}</h2>
+    {sourceRequest?.version && profile && current?.version !== sourceRequest.version && <p role="alert">This source version is missing or archived.</p>}
+    {current && api && (!sourceRequest?.version || current.version === sourceRequest.version) && <article className="paper-detail"><h2>{current.title}</h2>
       <details><summary>Paper metadata</summary><PaperMetadata key={current.id + ':' + current.revision} paper={current} save={async m => {
         const r = await api.update({ profile, id: current.id, revision: current.revision, metadata: m });
         if (r.ok) { remember(r.data); setError(''); setMessage('Metadata saved.'); } else setError(r.message);
-      }} /><p>Archiving removes this paper from the library and search. Its original and history are retained.</p><button onClick={async () => {
+      }} /><p>Archiving removes this paper from the library and search. Its original and history are retained. Knowledge links will show the paper as archived.</p><button onClick={async () => {
         const r = await api.archive({ profile, id: current.id, revision: current.revision });
         if (r.ok) { setPapers(old => old.filter(p => p.id !== current.id)); setSelected(''); setRefresh(n => n + 1); setMessage('Paper archived.'); } else setError(r.message);
       }}>Archive paper</button></details>
-      <Suspense fallback={<p role="status">Opening reader…</p>}><PdfReader key={current.version} api={api} annotations={desktop?.annotations} profile={profile} paper={current} page={page} onPage={setPage} /></Suspense>
+      <Suspense fallback={<p role="status">Opening reader…</p>}><PdfReader key={current.version + (sourceRequest?.annotation ?? '')} knowledge={desktop?.knowledge} openKnowledge={openKnowledge} requested={sourceRequest?.annotation} api={api} annotations={desktop?.annotations} profile={profile} paper={current} page={page} onPage={setPage} /></Suspense>
     </article>}
   </section>;
 }

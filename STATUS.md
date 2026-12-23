@@ -1,6 +1,8 @@
 # Current development status
 
-**The owner approved R06 on Linux and requested the merge.** The tested application is `0e8b60ee28`. The owner confirmed that the saved note reopened in **05 Annotation study**. Linux desktop and package checks passed. Native Windows verification and the merge are pending. R07, the knowledge graph, follows verification on `main`. [Owner review and verification](evidence/R06-2026-12-23-attempt-3.md#owner-approval)
+**The owner approved R07** on `feat/R07-knowledge-graph` at application commit `2ae000c0d8` and requested the merge. The Knowledge view links concepts, relationships and synthesis entries to their original PDF highlights. The source and packaged Linux checks passed. The review desktop reopened the owner's saved annotation and 175% zoom. [Owner approval and verification](evidence/R07-2026-12-24-attempt-1.md#owner-approval)
+
+**R06 merged and passed verification** on Linux and native Windows. The approved reader reopens a paper’s saved note, supports whole-app zoom and preserves exact source jumps. [Merged PR #10](https://github.com/WAniruddha/ResearchOS/pull/10) · [Verification](evidence/R06-2026-12-23-attempt-3.md#merged-main)
 
 **R05 is merged and verified** at `fcb9fab153`. The merged Linux and native Windows apps passed smoke, sanity, packaging and offline verification. [Merged PR #9](https://github.com/WAniruddha/ResearchOS/pull/9) · [Windows main verification](https://github.com/WAniruddha/ResearchOS/actions/runs/47539265524)
 

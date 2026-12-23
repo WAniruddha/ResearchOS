@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { WorkspaceFault } from '../../domain/pages';
 
+import { knowledgeSchema } from './knowledge-schema';
 import { annotationOrderSchema, annotationSchemaSql } from './annotation-schema';
 import { libraryHistorySchema, librarySchema } from './library-schema';
 
@@ -36,6 +37,7 @@ export const migrations = [
   libraryHistorySchema,
   annotationSchemaSql,
   annotationOrderSchema,
+  knowledgeSchema,
 ] as const;
 export const schemaVersion = migrations.length;
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

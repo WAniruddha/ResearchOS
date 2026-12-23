@@ -60,14 +60,14 @@ export default function PdfReader({ api, annotations, profile, paper, page, onPa
     capture();
     return () => document.removeEventListener('selectionchange', capture);
   }, [pages]);
-  function clearSelection() { window.getSelection()?.removeAllRanges(); setSelection([]); setSelectionError(''); }
-  function navigate(number: number) { clearSelection(); setTarget(null); onPage(number); }
-  function show(annotation: Annotation | null, fragment?: Annotation['fragments'][number]) {
+  const clearSelection = useCallback(() => { window.getSelection()?.removeAllRanges(); setSelection([]); setSelectionError(''); }, []);
+  const navigate = useCallback((number: number) => { clearSelection(); setTarget(null); onPage(number); }, [clearSelection, onPage]);
+  const show = useCallback((annotation: Annotation | null, fragment?: Annotation['fragments'][number]) => {
     setSelected(annotation);
     if (fragment && annotation?.status === 'resolved') {
       navigate(fragment.pageIndex + 1); setTarget(fragment);
     }
-  }
+  }, [navigate]);
   useEffect(() => {
     if (!target || !pages.has(target.pageIndex + 1)) return;
     reader.current?.querySelector('[data-fragment="' + target.id + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

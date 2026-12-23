@@ -53,6 +53,7 @@
 .annotation-pane li button { width:100%; text-align:left; overflow-wrap:anywhere; }
 .annotation-pane li + li { margin-top:.3rem; }
 .annotation-pane li [aria-pressed=true] { border-color:var(--accent); }
+.annotation-pane .note-preview { display:block; color:var(--ink); margin-top:.3rem; }
 .annotation-pane blockquote { margin:.5rem 0; padding:.35rem .65rem; border-inline-start:3px solid var(--accent); white-space:pre-wrap; overflow-wrap:anywhere; }
 .annotation-pane label,.annotation-detail { margin-block:.65rem; }
 .annotation-pane textarea,.keyboard-selection textarea { resize:vertical; }

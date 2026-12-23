@@ -77,15 +77,30 @@ export class AnnotationStore {
       return id;
     }).immediate();
   }
-  list(version: string, order: AnnotationOrder, offset: number) {
+  list(version: string, order: AnnotationOrder, requestedOffset: number | 'last-note') {
     this.source(version);
     const by = { reading: 'a.first_page,a.first_offset,a.first_y,a.first_x,a.id', created: 'a.created_at,a.id', manual: 'm.position' }[order];
+    let offset = 0;
+    let resume: { offset: number; annotation: Annotation } | undefined;
+    if (requestedOffset === 'last-note') {
+      const latest = this.db.prepare(`SELECT ranked.id,ranked.idx FROM (
+        SELECT a.id,row_number() OVER (ORDER BY ${by})-1 AS idx FROM annotations a
+        JOIN annotation_order m ON m.annotation_id=a.id WHERE a.version_id=?
+      ) ranked JOIN annotation_notes n ON n.annotation_id=ranked.id
+      WHERE trim(n.body, char(9,10,13,32))<>'' ORDER BY n.updated_at DESC,ranked.id LIMIT 1`).get(version) as { id: string; idx: number } | undefined;
+      if (latest) {
+        offset = Math.floor(latest.idx / annotationLimits.pageSize) * annotationLimits.pageSize;
+        resume = { offset, annotation: this.resolve(version, latest.id) };
+      }
+    } else offset = requestedOffset;
     const items = this.db.prepare(`SELECT a.id,a.created_at AS createdAt,n.label,n.colour,f.page_label AS pageLabel,m.position,
+      CASE WHEN length(n.body)>@preview THEN substr(n.body,1,@preview)||'…' ELSE n.body END AS notePreview,
       substr(f.quote,1,80) AS preview,(SELECT count(*) FROM annotation_fragments WHERE annotation_id=a.id) AS count
       FROM annotations a JOIN annotation_notes n ON n.annotation_id=a.id JOIN annotation_fragments f ON f.annotation_id=a.id AND f.position=0
-      JOIN annotation_order m ON m.annotation_id=a.id WHERE a.version_id=? ORDER BY `+ by + ' LIMIT ? OFFSET ?').all(version, annotationLimits.pageSize, offset) as AnnotationSummary[];
+      JOIN annotation_order m ON m.annotation_id=a.id WHERE a.version_id=@version ORDER BY `+ by + ' LIMIT @size OFFSET @offset')
+      .all({ preview: annotationLimits.notePreview, version, size: annotationLimits.pageSize, offset }) as AnnotationSummary[];
     const total = this.db.prepare('SELECT count(*) FROM annotations WHERE version_id=?').pluck().get(version) as number;
-    return { items, total };
+    return { items, total, ...(resume && { resume }) };
   }
   move(version: string, id: string, position: number, direction: 'earlier' | 'later') {
     this.source(version);

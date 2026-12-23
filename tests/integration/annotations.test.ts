@@ -7,7 +7,7 @@ import { inspectVersion } from '../../src/infra/sqlite/migrations';
 import { LibraryStore } from '../../src/main/library-store';
 import { createDesktopProfile } from '../../src/main/profile';
 import { syntheticPdf } from '../../src/main/pdf-review';
-import { textAnchor } from '../../src/domain/annotations';
+import { annotationLimits, textAnchor } from '../../src/domain/annotations';
 import { storageLimits } from '../../src/domain/pages';
 
 it('retains a near-capacity R05 paper and its original schema when the annotation upgrade cannot fit', async () => {
@@ -110,6 +110,49 @@ it('reopens the exact original, keeps human notes separate, exports verified byt
     expect(pages.db.prepare('SELECT count(*) FROM annotation_fragments').pluck().get()).toBe(0);
     expect(existsSync(sample)).toBe(true);
   } finally { pages.close(); root.remove(); exported.remove(); }
+});
+
+it('opens the list page containing this paper’s latest saved note and falls back when it is deleted', async () => {
+  const run = createDesktopProfile(undefined, [process.cwd()]);
+  const pages = new PageStore(join(run.directory, 'workspace.sqlite'));
+  let tick = Date.UTC(2026, 0, 1);
+  const library = new LibraryStore(pages.db, run.directory, randomUUID, () => new Date(tick++).toISOString());
+  async function addPaper(name: string) {
+    const text = name + ' passage '.repeat(40);
+    const path = join(run.samples, name + '.pdf');
+    writeFileSync(path, syntheticPdf([text]));
+    const { paper } = await library.import(path, new AbortController().signal, async () => [text], () => {});
+    await library.annotations.prepare(paper.version, async () => [{ text, label: 'i', rotation: 0 }]);
+    return { paper, text };
+  }
+  function highlight({ paper, text }: Awaited<ReturnType<typeof addPaper>>, index: number, note = '') {
+    const start = text.indexOf('passage') + index * ' passage '.length;
+    const fragment = { ...textAnchor(text, start, start + 7), pageIndex: 0, pageLabel: 'i', rotation: 0 as const,
+      rects: [{ x: .1, y: .2, width: .2, height: .05 }] };
+    return library.annotations.create({ version: paper.version, hash: paper.hash, id: randomUUID(),
+      fragments: [fragment], note, label: '', colour: 'amber' });
+  }
+  try {
+    const first = await addPaper('Marsh');
+    const earlier = highlight(first, 0, 'Earlier note');
+    for (let i = 1; i < annotationLimits.pageSize; i++) highlight(first, i);
+    const latest = highlight(first, annotationLimits.pageSize);
+    const fullNote = '🌿'.repeat(81);
+    const fields = { label: '', colour: 'teal' as const };
+    const notes = library.annotations;
+    notes.updateNote(first.paper.version, latest, 1, { ...fields, note: fullNote });
+    highlight(await addPaper('Lake'), 0, 'Different paper');
+    const reopen = () => notes.list(first.paper.version, 'reading', 'last-note');
+    expect(reopen()).toMatchObject({
+      total: 31, items: [{ id: latest, notePreview: '🌿'.repeat(80) + '…' }],
+      resume: { offset: 30, annotation: { id: latest, note: fullNote, status: 'resolved' } },
+    });
+    expect(notes.list(first.paper.version, 'reading', 0).items[0]).toMatchObject({ id: earlier, notePreview: 'Earlier note' });
+    notes.updateNote(first.paper.version, latest, 2, { ...fields, note: '' });
+    expect(reopen().resume).toMatchObject({ offset: 0, annotation: { id: earlier, note: 'Earlier note' } });
+    notes.remove(first.paper.version, earlier, 1);
+    expect(reopen().resume).toBeUndefined();
+  } finally { pages.close(); run.remove(); }
 });
 
 it('migrates a populated R05 library with a verified rollback snapshot and restores annotated evidence independently', async () => {

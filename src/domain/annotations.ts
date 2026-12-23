@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PdfFault, pdfLimits, restrictedPdfMarkers } from './library';
 
 export const extractionVersion = 'pdfjs-6.5.438/text-items-v1';
-export const annotationLimits = { fragments: 32, rects: 128, quote: 8192, groupText: 16384, profileFragments: 20000, pageSize: 30, context: 32 } as const;
+export const annotationLimits = { fragments: 32, rects: 128, quote: 8192, groupText: 16384, profileFragments: 20000, pageSize: 30, notePreview: 80, context: 32 } as const;
 export const quarterTurn = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
 export type Rotation = z.infer<typeof quarterTurn>;
 export const colour = z.enum(['amber', 'teal', 'violet']);

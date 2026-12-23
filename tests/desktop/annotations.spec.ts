@@ -47,8 +47,22 @@ test('@e2e @sanity @package-storage saves exact repeated quotes and a cross-page
     await notes(page).getByLabel('Your note', { exact: true }).fill('My own field interpretation.');
     await notes(page).getByLabel('Label', { exact: true }).fill('Water level');
     await notes(page).getByLabel('Colour', { exact: true }).selectOption('teal');
+    await expect(notes(page).getByRole('status')).toHaveText('Unsaved changes');
     await notes(page).getByRole('button', { name: 'Save note', exact: true }).click();
     await expect(notes(page).getByText('Note saved.', { exact: true })).toBeVisible();
+    await page.getByRole('navigation').getByRole('button', { name: 'Home', exact: true }).click();
+    await library(page);
+    await page.getByRole('button', { name: '05 Annotation study', exact: true }).click();
+    await expect(notes(page).getByRole('textbox', { name: 'Your note', exact: true })).toHaveValue('My own field interpretation.');
+    const selectedRow = notes(page).getByRole('list', { name: 'Saved highlights' }).getByRole('button', { pressed: true });
+    await expect(selectedRow).toContainText('Water level');
+    await expect(selectedRow).toContainText('My own field interpretation.');
+    await page.getByRole('navigation').getByRole('button', { name: 'Home', exact: true }).click();
+    await library(page);
+    await page.getByLabel('Find in library').fill('station');
+    await page.getByRole('button', { name: '05 Annotation study · page 2', exact: true }).click();
+    await expect(notes(page).getByLabel('Your note', { exact: true })).toHaveValue('My own field interpretation.');
+    await expect(page.getByLabel('PDF page', { exact: true })).toHaveValue('2');
     await notes(page).getByLabel('Order', { exact: true }).selectOption('created');
     const entries = notes(page).getByRole('list', { name: 'Saved highlights' }).getByRole('button');
     await expect(entries).toHaveCount(3); await expect(entries.nth(0)).toHaveText(/^p\. ii · Same tide marker$/);
@@ -60,6 +74,7 @@ test('@e2e @sanity @package-storage saves exact repeated quotes and a cross-page
     await expect(entries.nth(1)).toContainText('Water level');
     await session.close(); session = await launch(run); page = session.page; await library(page);
     await page.getByRole('button', { name: '05 Annotation study', exact: true }).click();
+    await expect(notes(page).getByLabel('Your note', { exact: true })).toHaveValue('My own field interpretation.');
     await notes(page).getByLabel('Order', { exact: true }).selectOption({ label: 'Manual order' });
     await expect(savedButton(page).nth(1)).toContainText('Water level');
     await notes(page).getByLabel('Order', { exact: true }).selectOption('created');
@@ -182,6 +197,7 @@ test('@e2e @integration @security pointer and keyboard anchor actual substrings;
     await notes(page).getByRole('button', { name: 'Save note', exact: true }).click();
     await notes(page).getByRole('button', { name: 'Delete note', exact: true }).click();
     await expect(notes(page).getByLabel('Your note', { exact: true })).toHaveValue('');
+    await expect(savedButton(page).filter({ hasText: 'Human reading only' })).toHaveCount(0);
     await expect(notes(page).locator('blockquote')).toHaveText('Wet');
     const identity = await page.evaluate(async () => {
       const api = window.researchOS!.annotations!, profile = 'primary', list = await window.researchOS!.library!.list({ profile });

@@ -5,8 +5,9 @@ import { profileId, uuid } from './pages';
 
 const source = z.strictObject({ profile: profileId, version: uuid });
 const target = source.extend({ id: uuid });
+const offset = z.int().min(0).max(annotationLimits.profileFragments);
 export const annotationRequests = {
-  list: source.extend({ order: annotationOrder, offset: z.int().min(0).max(annotationLimits.profileFragments) }),
+  list: source.extend({ order: annotationOrder, offset: z.union([offset, z.literal('last-note')]) }),
   move: target.extend({ position: z.int().positive(), direction: z.enum(['earlier', 'later']) }),
   create: target.extend({ hash: sourceHash, fragments: z.array(fragmentSchema).min(1).max(annotationLimits.fragments), ...noteFields.shape }),
   resolve: target, updateNote: target.extend({ revision: z.int().positive(), ...noteFields.shape }),
@@ -17,6 +18,7 @@ export const annotationRequest = z.discriminatedUnion('method', [action('list'),
 export type CreateAnnotation = Omit<z.infer<typeof annotationRequests.create>, 'profile'>;
 export const summarySchema = z.strictObject({
   id: uuid, pageLabel, preview: z.string().max(160), count: z.int().min(1).max(annotationLimits.fragments),
+  notePreview: noteFields.shape.note.max(annotationLimits.notePreview * 2 + 1),
   label: noteFields.shape.label, colour: noteFields.shape.colour, createdAt: z.iso.datetime(), position: z.int().positive()
 });
 export type AnnotationSummary = z.infer<typeof summarySchema>;
@@ -28,7 +30,8 @@ export const annotationSchema = z.strictObject({
 });
 export type Annotation = z.infer<typeof annotationSchema>;
 const data = {
-  list: z.strictObject({ items: z.array(summarySchema).max(annotationLimits.pageSize), total: z.int().nonnegative().max(annotationLimits.profileFragments) }),
+  list: z.strictObject({ items: z.array(summarySchema).max(annotationLimits.pageSize), total: z.int().nonnegative().max(annotationLimits.profileFragments),
+    resume: z.strictObject({ offset, annotation: annotationSchema }).optional() }),
   create: uuid, resolve: annotationSchema, updateNote: z.int().positive(), remove: z.literal(true), move: z.literal(true), exportEvidence: z.enum(['exported', 'cancelled'])
 };
 export type AnnotationMethod = keyof typeof annotationRequests;

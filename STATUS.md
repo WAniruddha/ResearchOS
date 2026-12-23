@@ -1,6 +1,6 @@
 # Current development status
 
-**R07 is ready for Linux owner review** on `feat/R07-knowledge-graph` at application commit `2ae000c0d8`. The Knowledge view links concepts, relationships and synthesis entries to their original PDF highlights. The source and packaged Linux checks passed. The review desktop reopened the owner's saved annotation and 175% zoom, then opened **Shared tide marker**. Native Windows verification and merge are pending. [Desktop walkthrough and verification](evidence/R07-2026-12-24-attempt-1.md#owner-desktop)
+**The owner approved R07** on `feat/R07-knowledge-graph` at application commit `2ae000c0d8` and requested the merge. The Knowledge view links concepts, relationships and synthesis entries to their original PDF highlights. The source and packaged Linux checks passed. The review desktop reopened the owner's saved annotation and 175% zoom. [Owner approval and verification](evidence/R07-2026-12-24-attempt-1.md#owner-approval)
 
 **R06 merged and passed verification** on Linux and native Windows. The approved reader reopens a paper’s saved note, supports whole-app zoom and preserves exact source jumps. [Merged PR #10](https://github.com/WAniruddha/ResearchOS/pull/10) · [Verification](evidence/R06-2026-12-23-attempt-3.md#merged-main)
 

@@ -9,7 +9,7 @@ Baseline: docs only. See individual rows for implementation status. Update one r
 | R04 | feat/R04-workspace-editor | 86b1f3beddba3ac5b844769c507be402ad26ae60 | d82519c0eb19d12b1a664c4cbe34fd18b6949d94 (application `852c50d34f`) | Linux regression, package, security, stress and G2 passed. Native Windows installer and offline smoke passed. | Linux desktop reviewed | OWNER_APPROVED · 2026-12-05 | [6395ff2997](https://github.com/WAniruddha/ResearchOS/pull/7) · MAIN_VERIFIED |
 | R05 | feat/R05-pdf-library | fb92a2efd034636a08c248fec975f1d0ad43b6be | 2db4f3f2d12319e4900f91c223dfe66e39112b34 (application `6e90290a3b`) | Linux and Windows checks passed | Owner reviewed Linux Library | OWNER_APPROVED | [fcb9fab153](https://github.com/WAniruddha/ResearchOS/pull/9) · MAIN_VERIFIED |
 | R06 | feat/R06-source-annotations | fcb9fab153ca919cf1b93a18ea7f04257b909bd2 | 0e8b60ee286c45a47c0fcb6a39483a7ac1b42e3b | Linux and native Windows source, package and offline checks passed | [Reopened saved note](../../evidence/R06-2026-12-23-attempt-3.md#owner-desktop) | OWNER_APPROVED · Linux · 2026-12-23 | [c3ad01215a](https://github.com/WAniruddha/ResearchOS/pull/10) · MAIN_VERIFIED |
-| R07 | feat/R07-knowledge-graph | c3ad01215a0fbc1bf8e372daf3b209aac1168d9c | 2ae000c0d89bbaae59e3a083b68d3309bd6304cc | Linux source, package, offline, visual and stress checks passed. Native Windows pending. | [Knowledge desktop and source jump](../../evidence/R07-2026-12-24-attempt-1.md#owner-desktop) | AWAITING_OWNER_REVIEW · Linux | — |
+| R07 | feat/R07-knowledge-graph | c3ad01215a0fbc1bf8e372daf3b209aac1168d9c | 2ae000c0d89bbaae59e3a083b68d3309bd6304cc | Linux source, package, offline, visual and stress checks passed. | [Knowledge desktop and source jump](../../evidence/R07-2026-12-24-attempt-1.md#owner-desktop) | OWNER_APPROVED · Linux · 2026-12-24 | — |
 | R08 | feat/R08-thesaurus-lab | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R09 | feat/R09-manuscripts-citations | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
 | R10 | feat/R10-portability-recovery | TBD | TBD | NOT_STARTED | NOT_RUN | Pending | — |
@@ -85,3 +85,5 @@ Use `evidence/Rxx-YYYY-MM-DD-attempt-N.md` (safe summary; template in docs/templ
 - 2026-12-23 · R06 merged through PR #10 at `c3ad01215a`. The merged Linux and native Windows builds passed verification. [Main verification](../../evidence/R06-2026-12-23-attempt-3.md#merged-main)
 
 - 2026-12-24 · R07 application `2ae000c0d8` passed the Linux gates. The review desktop followed a concept to its highlighted passage and back, reopened the owner's saved note from Library and retained the owner's 175% zoom. The local branch awaits owner review. [R07 evidence](../../evidence/R07-2026-12-24-attempt-1.md)
+
+- 2026-12-24 · The owner accepted R07 application `2ae000c0d8` and requested the merge. Handoff commit `40cc7e0a9e` contains only the review records. [Owner approval](../../evidence/R07-2026-12-24-attempt-1.md#owner-approval)
